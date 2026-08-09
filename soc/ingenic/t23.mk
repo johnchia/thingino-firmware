@@ -6,11 +6,6 @@ SOC_FAMILY    := t23
 SOC_ARCH      := xburst1
 SOC_UBOOT_BIN := u-boot-with-tpl-lzma.bin
 
-KERNEL_VERSION       := 3.10.14
-KERNEL_BRANCH        := ingenic-t31
-KERNEL_BRANCH_4.4.94 := ingenic-t23-4.4.94
-KERNEL_HASH_4.4.94   := b8a1f1ed22272b844fd423871f4aca16e8b779ff
-
 ifeq ($(SOC_MODEL),t23n)
 SOC_RAM_MB     := 64
 SOC_UBOOT_NOR  := isvp_t23n_sfcnor

@@ -6,9 +6,6 @@ SOC_FAMILY    := t20
 SOC_ARCH      := xburst1
 SOC_UBOOT_BIN := u-boot-with-tpl-lzma.bin
 
-KERNEL_VERSION := 3.10.14
-KERNEL_BRANCH  := ingenic-t31
-
 ifeq ($(SOC_MODEL),t20l)
 SOC_RAM_MB        := 64
 SOC_UBOOT_NOR     := isvp_t20l_sfcnor

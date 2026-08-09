@@ -76,18 +76,18 @@ All of them are included and each opens with a `$(filter)` on its own models,
 so exactly one file's body applies. Kconfig cannot run make and `thingino.mk`
 needs the family before `.config` exists, so the map is stated in both places;
 adding a SoC means adding it to both.
-The same directory holds `vendor.mk`, which carries what is true of every family
-under it and so has no `$(filter)` — the directory is already the scope.
-A family file also states which kernel it builds — `KERNEL_VERSION` and
-`KERNEL_BRANCH` — and a defconfig setting `KERNEL_VERSION_4`/`_7` overrides the
-version in `thingino.mk`. Where a family resolves to a different branch at a
-different version, it adds `KERNEL_BRANCH_<version>` (and `KERNEL_HASH_<version>`
-to pin one), which overrides the plain value. The keys cannot be resolved in the
-family file itself, since it is included before the version is known.
+Family files describe hardware only. Which kernels a vendor's SoCs run is a
+table in `kernels/<vendor>.mk`, because a family runs two or three of them and
+the branch is mostly decided by the architecture. `thingino.mk` reads it most
+specific first: `KERNEL_BRANCH_<family>_<version>`, else
+`KERNEL_BRANCH_<arch>_<version>`, else `KERNEL_BRANCH_<version>` for a branch
+every family shares. `KERNEL_DEFAULT_<arch>` is what a board gets when its
+defconfig does not set `KERNEL_VERSION_4`/`_7`; `KERNEL_HASH_<family>_<version>`
+pins one. A combination the table does not list is an error, not a fallback.
+A vendor with no such file names its kernel through Buildroot symbols instead.
 `thingino.mk` exports key variables: `SOC_FAMILY`, `SOC_MODEL`, `SOC_RAM_MB`,
 `ISP_RMEM_MB`, `STREAMER`, etc.
 
-Kernel branches are mapped from SOC family + version in `thingino.mk`.
 Kernel versions: `3.10.14`, `4.4.94`, `7.1-rc1`.
 Kernel source: `github.com/gtxaspec/thingino-linux`.
 
