@@ -70,64 +70,29 @@ ifeq ($(KERNEL_VERSION),)
 		KERNEL_VERSION := 7.1-rc1
 	else ifeq ($(KERNEL_VERSION_4),y)
 		KERNEL_VERSION := 4.4.94
-	else ifeq ($(SOC_FAMILY),t41)
-		KERNEL_VERSION := 4.4.94
-	else ifeq ($(SOC_FAMILY),t40)
-		KERNEL_VERSION := 4.4.94
-	else ifeq ($(SOC_FAMILY),a1)
-		KERNEL_VERSION := 4.4.94
 	else
-		KERNEL_VERSION := 3.10.14
+		KERNEL_VERSION := $(or $(KERNEL_VERSION_DEFAULT),3.10.14)
 	endif
 endif
 
-KERNEL_SITE := https://github.com/gtxaspec/thingino-linux
+# Which branch a family takes can depend on the kernel version, and the version
+# is not known while soc/<vendor>/*.mk is being included -- it is resolved just
+# above, partly from a default those same files supply. So a family file states
+# a map rather than a value: KERNEL_BRANCH_<version> where the branch differs by
+# version, KERNEL_BRANCH_DEFAULT where it does not. The version picks from it
+# here, once.
+KERNEL_BRANCH := $(or $(KERNEL_BRANCH_$(KERNEL_VERSION)),$(KERNEL_BRANCH_DEFAULT))
+KERNEL_HASH   := $(or $(KERNEL_HASH_$(KERNEL_VERSION)),$(KERNEL_HASH))
 
-ifeq ($(KERNEL_VERSION),7.1-rc1)
-	KERNEL_BRANCH := ingenic-7.1-rc1
-else ifeq ($(SOC_FAMILY),a1)
-	KERNEL_BRANCH := ingenic-a1
-else ifeq ($(SOC_FAMILY),c100)
-	ifeq ($(KERNEL_VERSION),4.4.94)
-		KERNEL_BRANCH := ingenic-t31-4.4.94
-	else
-		KERNEL_BRANCH := ingenic-t31
-	endif
-else ifeq ($(SOC_FAMILY),t41)
-	ifeq ($(KERNEL_VERSION),4.4.94)
-		KERNEL_BRANCH := ingenic-t41-4.4.94
-	else
-		KERNEL_BRANCH := ingenic-t41-3.10.14
-	endif
-else ifeq ($(SOC_FAMILY),t40)
-	KERNEL_BRANCH := ingenic-t40
-else ifeq ($(SOC_FAMILY),t31)
-	ifeq ($(KERNEL_VERSION),4.4.94)
-		KERNEL_BRANCH := ingenic-t31-4.4.94
-	else
-		KERNEL_BRANCH := ingenic-t31
-	endif
-else ifeq ($(SOC_FAMILY),t32)
-	ifeq ($(KERNEL_VERSION),4.4.94)
-		KERNEL_BRANCH := ingenic-t32-4.4.94
-	else
-		KERNEL_BRANCH := ingenic-t32
-	endif
-else ifeq ($(SOC_FAMILY),t23)
-	ifeq ($(KERNEL_VERSION),4.4.94)
-		KERNEL_BRANCH := ingenic-t23-4.4.94
-		KERNEL_HASH := b8a1f1ed22272b844fd423871f4aca16e8b779ff
-	else
-		KERNEL_BRANCH := ingenic-t31
-	endif
-else
-	KERNEL_BRANCH := ingenic-t31
-endif
-
+# A vendor that names its kernel through Buildroot symbols instead sets no
+# KERNEL_SITE, and there is nothing here to resolve -- without this the
+# ls-remote below would run on every make for a value it never reads.
+ifneq ($(KERNEL_SITE),)
 ifeq ($(KERNEL_HASH),)
-	KERNEL_HASH := $(shell git ls-remote $(KERNEL_SITE) $(KERNEL_BRANCH) | head -1 | cut -f1)
+KERNEL_HASH := $(shell git ls-remote $(KERNEL_SITE) $(KERNEL_BRANCH) | head -1 | cut -f1)
 endif
 KERNEL_TARBALL_URL := $(KERNEL_SITE)/archive/$(KERNEL_HASH).tar.gz
+endif
 
 ifeq ($(KERNEL_VERSION),7.1-rc1)
 KERNEL_VERSION_7 := y

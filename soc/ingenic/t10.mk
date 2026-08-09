@@ -6,6 +6,8 @@ SOC_FAMILY    := t10
 SOC_ARCH      := xburst1
 SOC_UBOOT_BIN := u-boot-with-tpl-lzma.bin
 
+KERNEL_BRANCH_DEFAULT := ingenic-t31
+
 ifeq ($(SOC_MODEL),t10l)
 SOC_RAM_MB     := 64
 SOC_UBOOT_NOR  := isvp_t10l_sfcnor
