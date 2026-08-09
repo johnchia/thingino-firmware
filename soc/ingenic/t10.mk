@@ -10,8 +10,9 @@ KERNEL_VERSION := 3.10.14
 KERNEL_BRANCH  := ingenic-t31
 
 ifeq ($(SOC_MODEL),t10l)
-SOC_RAM_MB     := 64
-SOC_UBOOT_NOR  := isvp_t10l_sfcnor
+SOC_RAM_MB        := 64
+SOC_UBOOT_NOR     := isvp_t10l_sfcnor
+SOC_UBOOT_VARIANT := t10l
 endif
 
 ifeq ($(SOC_MODEL),t10n)

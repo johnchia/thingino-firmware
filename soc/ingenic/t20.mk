@@ -10,8 +10,9 @@ KERNEL_VERSION := 3.10.14
 KERNEL_BRANCH  := ingenic-t31
 
 ifeq ($(SOC_MODEL),t20l)
-SOC_RAM_MB     := 64
-SOC_UBOOT_NOR  := isvp_t20l_sfcnor
+SOC_RAM_MB        := 64
+SOC_UBOOT_NOR     := isvp_t20l_sfcnor
+SOC_UBOOT_VARIANT := t20l
 endif
 
 ifeq ($(SOC_MODEL),t20n)
@@ -20,8 +21,9 @@ SOC_UBOOT_NOR  := isvp_t20n_sfcnor
 endif
 
 ifeq ($(SOC_MODEL),t20x)
-SOC_RAM_MB     := 128
-SOC_UBOOT_NOR  := isvp_t20x_sfcnor
+SOC_RAM_MB        := 128
+SOC_UBOOT_NOR     := isvp_t20x_sfcnor
+SOC_UBOOT_VARIANT := t20x
 endif
 
 ifeq ($(SOC_MODEL),t20z)
