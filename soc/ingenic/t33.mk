@@ -5,7 +5,8 @@ ifneq ($(filter $(SOC_MODEL),t33dl t33l t33lq t33n t33vl t33vn t33zl t33zn),)
 SOC_FAMILY    := t33
 SOC_ARCH      := xburst1
 
-KERNEL_BRANCH_DEFAULT := ingenic-t31
+KERNEL_VERSION := 3.10.14
+KERNEL_BRANCH  := ingenic-t31
 
 ifeq ($(SOC_MODEL),t33dl)
 SOC_RAM_MB     := 64

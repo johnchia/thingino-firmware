@@ -6,8 +6,9 @@ SOC_FAMILY    := t31
 SOC_ARCH      := xburst1
 SOC_UBOOT_BIN := u-boot-with-tpl-lzma.bin
 
-KERNEL_BRANCH_DEFAULT := ingenic-t31
-KERNEL_BRANCH_4.4.94  := ingenic-t31-4.4.94
+KERNEL_VERSION       := 3.10.14
+KERNEL_BRANCH        := ingenic-t31
+KERNEL_BRANCH_4.4.94 := ingenic-t31-4.4.94
 
 ifeq ($(SOC_MODEL),t31l)
 SOC_RAM_MB     := 64

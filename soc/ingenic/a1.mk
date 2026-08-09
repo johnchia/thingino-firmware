@@ -5,8 +5,8 @@ ifneq ($(filter $(SOC_MODEL),a1n a1nt a1x a1l a1a),)
 SOC_FAMILY    := a1
 SOC_ARCH      := xburst2
 
-KERNEL_VERSION_DEFAULT := 4.4.94
-KERNEL_BRANCH_DEFAULT  := ingenic-a1
+KERNEL_VERSION := 4.4.94
+KERNEL_BRANCH  := ingenic-a1
 
 ifeq ($(SOC_MODEL),a1n)
 SOC_RAM_MB     := 256

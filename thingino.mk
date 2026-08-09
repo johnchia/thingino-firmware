@@ -64,24 +64,21 @@ export SOC_TARGET_ARCH
 # KERNEL
 #
 
-# default to older kernel if none set
-ifeq ($(KERNEL_VERSION),)
-	ifeq ($(KERNEL_VERSION_7),y)
-		KERNEL_VERSION := 7.1-rc1
-	else ifeq ($(KERNEL_VERSION_4),y)
-		KERNEL_VERSION := 4.4.94
-	else
-		KERNEL_VERSION := $(or $(KERNEL_VERSION_DEFAULT),3.10.14)
-	endif
+# The family file states the kernel it runs; a defconfig asking for another one
+# overrides it here. No guard on KERNEL_VERSION being empty: a value given on
+# the command line already wins over any assignment in a makefile, so guarding
+# only ever protected an environment variable, which nothing sets.
+ifeq ($(KERNEL_VERSION_7),y)
+KERNEL_VERSION := 7.1-rc1
+else ifeq ($(KERNEL_VERSION_4),y)
+KERNEL_VERSION := 4.4.94
 endif
 
-# Which branch a family takes can depend on the kernel version, and the version
-# is not known while soc/<vendor>/*.mk is being included -- it is resolved just
-# above, partly from a default those same files supply. So a family file states
-# a map rather than a value: KERNEL_BRANCH_<version> where the branch differs by
-# version, KERNEL_BRANCH_DEFAULT where it does not. The version picks from it
-# here, once.
-KERNEL_BRANCH := $(or $(KERNEL_BRANCH_$(KERNEL_VERSION)),$(KERNEL_BRANCH_DEFAULT))
+# Same shape for all three: the family states the value, and a version-keyed
+# name overrides it where that family really does differ by kernel version.
+# The keys cannot be resolved in the family file itself -- soc/<vendor>/*.mk is
+# included before the version above is known.
+KERNEL_BRANCH := $(or $(KERNEL_BRANCH_$(KERNEL_VERSION)),$(KERNEL_BRANCH))
 KERNEL_HASH   := $(or $(KERNEL_HASH_$(KERNEL_VERSION)),$(KERNEL_HASH))
 
 # A vendor that names its kernel through Buildroot symbols instead sets no

@@ -5,8 +5,8 @@ ifneq ($(filter $(SOC_MODEL),t40n t40nn t40xp t40a),)
 SOC_FAMILY    := t40
 SOC_ARCH      := xburst2
 
-KERNEL_VERSION_DEFAULT := 4.4.94
-KERNEL_BRANCH_DEFAULT  := ingenic-t40
+KERNEL_VERSION := 4.4.94
+KERNEL_BRANCH  := ingenic-t40
 
 ifeq ($(SOC_MODEL),t40n)
 SOC_RAM_MB     := 128

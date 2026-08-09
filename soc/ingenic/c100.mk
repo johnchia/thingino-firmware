@@ -9,8 +9,9 @@ SOC_FAMILY    := c100
 SOC_ARCH      := xburst1
 SOC_UBOOT_BIN := u-boot-with-tpl-lzma.bin
 
-KERNEL_BRANCH_DEFAULT := ingenic-t31
-KERNEL_BRANCH_4.4.94  := ingenic-t31-4.4.94
+KERNEL_VERSION       := 3.10.14
+KERNEL_BRANCH        := ingenic-t31
+KERNEL_BRANCH_4.4.94 := ingenic-t31-4.4.94
 
 SOC_RAM_MB     := 128
 SOC_UBOOT_NOR  := isvp_t31a_sfcnor

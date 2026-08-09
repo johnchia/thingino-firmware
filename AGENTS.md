@@ -78,12 +78,12 @@ needs the family before `.config` exists, so the map is stated in both places;
 adding a SoC means adding it to both.
 The same directory holds `vendor.mk`, which carries what is true of every family
 under it and so has no `$(filter)` — the directory is already the scope.
-A family file also states which kernel it builds, as a map rather than a value:
-`KERNEL_BRANCH_<version>` where the branch varies by kernel version and
-`KERNEL_BRANCH_DEFAULT` where it does not, plus `KERNEL_VERSION_DEFAULT` for a
-family that is not on 3.10. The version is not known while these files are being
-included, so they cannot test it themselves; `thingino.mk` resolves the version
-first and then selects from the map.
+A family file also states which kernel it builds — `KERNEL_VERSION` and
+`KERNEL_BRANCH` — and a defconfig setting `KERNEL_VERSION_4`/`_7` overrides the
+version in `thingino.mk`. Where a family resolves to a different branch at a
+different version, it adds `KERNEL_BRANCH_<version>` (and `KERNEL_HASH_<version>`
+to pin one), which overrides the plain value. The keys cannot be resolved in the
+family file itself, since it is included before the version is known.
 `thingino.mk` exports key variables: `SOC_FAMILY`, `SOC_MODEL`, `SOC_RAM_MB`,
 `ISP_RMEM_MB`, `STREAMER`, etc.
 

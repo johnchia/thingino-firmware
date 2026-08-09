@@ -5,9 +5,9 @@ ifneq ($(filter $(SOC_MODEL),t41lq t41nq t41zl t41zn t41zx t41a),)
 SOC_FAMILY    := t41
 SOC_ARCH      := xburst2
 
-KERNEL_VERSION_DEFAULT := 4.4.94
-KERNEL_BRANCH_DEFAULT  := ingenic-t41-3.10.14
-KERNEL_BRANCH_4.4.94   := ingenic-t41-4.4.94
+KERNEL_VERSION        := 4.4.94
+KERNEL_BRANCH         := ingenic-t41-4.4.94
+KERNEL_BRANCH_3.10.14 := ingenic-t41-3.10.14
 
 ifeq ($(SOC_MODEL),t41lq)
 SOC_RAM_MB     := 64
