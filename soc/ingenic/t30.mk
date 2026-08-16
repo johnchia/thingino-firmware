@@ -17,8 +17,8 @@ SOC_UBOOT_NOR  := isvp_t30n_sfcnor
 endif
 
 ifeq ($(SOC_MODEL),t30x)
-SOC_RAM_MB        := 128
-SOC_UBOOT_NOR     := isvp_t30x_sfcnor
+SOC_RAM_MB     := 128
+SOC_UBOOT_NOR  := isvp_t30x_sfcnor
 SOC_UBOOT_VARIANT := t30x
 endif
 
