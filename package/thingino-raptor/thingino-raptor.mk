@@ -1,4 +1,4 @@
-THINGINO_RAPTOR_VERSION = ee74471a2a65ba18a9555f64b51915f68f9f0125
+THINGINO_RAPTOR_VERSION = 402675f5cc599e22b7b508b3c9f56753ed6c90cd
 THINGINO_RAPTOR_SITE = https://github.com/gtxaspec/raptor
 THINGINO_RAPTOR_SITE_METHOD = git
 
@@ -7,6 +7,17 @@ THINGINO_RAPTOR_LICENSE_FILES = COPYING
 
 THINGINO_RAPTOR_DEPENDENCIES += ingenic-lib compy libschrift
 THINGINO_RAPTOR_DEPENDENCIES += thingino-raptor-hal thingino-raptor-ipc thingino-raptor-common
+THINGINO_RAPTOR_DEPENDENCIES += thingino-webui
+ifeq ($(BR2_PACKAGE_OPENIMP),y)
+THINGINO_RAPTOR_DEPENDENCIES += openimp
+THINGINO_RAPTOR_MAKE_OPTS += V4L2_OPENIMP=1
+endif
+ifeq ($(BR2_PACKAGE_INGENIC_SYSTEM_LIBS_NEO),y)
+THINGINO_RAPTOR_DEPENDENCIES += ingenic-system-libs-neo
+endif
+ifeq ($(BR2_PACKAGE_LIBAUDIOPROCESS_NEO),y)
+THINGINO_RAPTOR_DEPENDENCIES += libaudioprocess-neo
+endif
 
 ifeq ($(BR2_TOOLCHAIN_USES_MUSL),y)
 THINGINO_RAPTOR_DEPENDENCIES += ingenic-musl
@@ -165,6 +176,53 @@ define THINGINO_RAPTOR_INSTALL_TARGET_CMDS
 	$(INSTALL) -D -m 0755 $(THINGINO_RAPTOR_PKGDIR)/files/www/x/webrtc-whip.cgi \
 		$(TARGET_DIR)/var/www/x/webrtc-whip.cgi
 
+	# WebUI plugin (streamer pages, audio, save/restart CGIs)
+	$(INSTALL) -D -m 0644 $(THINGINO_RAPTOR_PKGDIR)/files/raptor.webui.json \
+		$(TARGET_DIR)/var/www/a/plugins/raptor.webui.json
+	$(INSTALL) -D -m 0644 $(THINGINO_RAPTOR_PKGDIR)/files/www/config-audio.html \
+		$(TARGET_DIR)/var/www/config-audio.html
+	$(INSTALL) -D -m 0644 $(THINGINO_RAPTOR_PKGDIR)/files/www/streamer-image.html \
+		$(TARGET_DIR)/var/www/streamer-image.html
+	$(INSTALL) -D -m 0644 $(THINGINO_RAPTOR_PKGDIR)/files/www/streamer-main.html \
+		$(TARGET_DIR)/var/www/streamer-main.html
+	$(INSTALL) -D -m 0644 $(THINGINO_RAPTOR_PKGDIR)/files/www/streamer-osd.html \
+		$(TARGET_DIR)/var/www/streamer-osd.html
+	$(INSTALL) -D -m 0644 $(THINGINO_RAPTOR_PKGDIR)/files/www/streamer-sensor.html \
+		$(TARGET_DIR)/var/www/streamer-sensor.html
+	$(INSTALL) -D -m 0644 $(THINGINO_RAPTOR_PKGDIR)/files/www/streamer-substream.html \
+		$(TARGET_DIR)/var/www/streamer-substream.html
+	$(INSTALL) -D -m 0644 $(THINGINO_RAPTOR_PKGDIR)/files/www/tool-timelapse.html \
+		$(TARGET_DIR)/var/www/tool-timelapse.html
+	$(INSTALL) -D -m 0644 $(THINGINO_RAPTOR_PKGDIR)/files/www/a/streamer.js \
+		$(TARGET_DIR)/var/www/a/streamer.js
+	$(INSTALL) -D -m 0644 $(THINGINO_RAPTOR_PKGDIR)/files/www/a/streamer-config.js \
+		$(TARGET_DIR)/var/www/a/streamer-config.js
+	$(INSTALL) -D -m 0644 $(THINGINO_RAPTOR_PKGDIR)/files/www/a/streamer-osd.js \
+		$(TARGET_DIR)/var/www/a/streamer-osd.js
+	$(INSTALL) -D -m 0644 $(THINGINO_RAPTOR_PKGDIR)/files/www/a/audio.js \
+		$(TARGET_DIR)/var/www/a/audio.js
+	$(INSTALL) -D -m 0644 $(THINGINO_RAPTOR_PKGDIR)/files/www/a/tool-timelapse.js \
+		$(TARGET_DIR)/var/www/a/tool-timelapse.js
+	$(INSTALL) -D -m 0755 $(THINGINO_RAPTOR_PKGDIR)/files/www/x/json-config-save.cgi \
+		$(TARGET_DIR)/var/www/x/json-config-save.cgi
+	$(INSTALL) -D -m 0755 $(THINGINO_RAPTOR_PKGDIR)/files/www/x/restart-streamer.cgi \
+		$(TARGET_DIR)/var/www/x/restart-streamer.cgi
+	$(INSTALL) -D -m 0755 $(THINGINO_RAPTOR_PKGDIR)/files/www/x/json-sensor-upload.cgi \
+		$(TARGET_DIR)/var/www/x/json-sensor-upload.cgi
+	$(INSTALL) -D -m 0755 $(THINGINO_RAPTOR_PKGDIR)/files/www/x/json-timelapse.cgi \
+		$(TARGET_DIR)/var/www/x/json-timelapse.cgi
+	$(INSTALL) -D -m 0755 $(THINGINO_RAPTOR_PKGDIR)/files/www/x/dl0.jpg \
+		$(TARGET_DIR)/var/www/x/dl0.jpg
+	$(INSTALL) -D -m 0755 $(THINGINO_RAPTOR_PKGDIR)/files/www/x/dl1.jpg \
+		$(TARGET_DIR)/var/www/x/dl1.jpg
+	$(INSTALL) -D -m 0755 $(THINGINO_RAPTOR_PKGDIR)/files/www/x/ch0.mjpg \
+		$(TARGET_DIR)/var/www/x/ch0.mjpg
+	$(INSTALL) -D -m 0755 $(THINGINO_RAPTOR_PKGDIR)/files/www/x/ch1.mjpg \
+		$(TARGET_DIR)/var/www/x/ch1.mjpg
+	# Alias snapshot endpoints used by some send/download helpers
+	ln -sf dl0.jpg $(TARGET_DIR)/var/www/x/ch0.jpg
+	ln -sf dl1.jpg $(TARGET_DIR)/var/www/x/ch1.jpg
+
 	# Init script — webcam variant includes USB gadget setup
 	if [ "$(BR2_THINGINO_DEV_WEBCAM)" = "y" ]; then \
 		$(INSTALL) -D -m 0755 $(THINGINO_RAPTOR_PKGDIR)/files/S31raptor-webcam \
@@ -181,6 +239,16 @@ define THINGINO_RAPTOR_INSTALL_TARGET_CMDS
 		$(TARGET_DIR)/usr/sbin/speaker
 	$(INSTALL) -D -m 0755 $(THINGINO_RAPTOR_PKGDIR)/files/color \
 		$(TARGET_DIR)/usr/sbin/color
+	# Day/night wrappers belong to RIC; with daynightd selected its
+	# own scripts of the same names are the day/night interface.
+	if [ "$(BR2_PACKAGE_THINGINO_RAPTOR_RIC)" = "y" ]; then \
+		$(INSTALL) -D -m 0755 $(THINGINO_RAPTOR_PKGDIR)/files/daynight \
+			$(TARGET_DIR)/usr/sbin/daynight; \
+		$(INSTALL) -D -m 0755 $(THINGINO_RAPTOR_PKGDIR)/files/ircut \
+			$(TARGET_DIR)/usr/sbin/ircut; \
+		$(INSTALL) -D -m 0755 $(THINGINO_RAPTOR_PKGDIR)/files/light \
+			$(TARGET_DIR)/usr/sbin/light; \
+	fi
 	if [ "$(BR2_PACKAGE_THINGINO_RAPTOR_RAC)" = "y" ]; then \
 		$(INSTALL) -D -m 0755 $(THINGINO_RAPTOR_PKGDIR)/files/record \
 			$(TARGET_DIR)/usr/sbin/record; \
@@ -194,10 +262,32 @@ define THINGINO_RAPTOR_INSTALL_TARGET_CMDS
 			$(TARGET_DIR)/etc/init.d/S96onvif_discovery; \
 	fi
 
+	# Motion -> send2 bridge. RMD has no on_motion script hook, so a
+	# small watcher polls rmd status and invokes raptor-motion on edges.
+	if [ "$(BR2_PACKAGE_THINGINO_RAPTOR_RMD)" = "y" ]; then \
+		$(INSTALL) -D -m 0755 $(THINGINO_RAPTOR_PKGDIR)/files/raptor-motion \
+			$(TARGET_DIR)/usr/sbin/raptor-motion; \
+		$(INSTALL) -D -m 0755 $(THINGINO_RAPTOR_PKGDIR)/files/raptor-motion-watch \
+			$(TARGET_DIR)/usr/sbin/raptor-motion-watch; \
+		$(INSTALL) -D -m 0755 $(THINGINO_RAPTOR_PKGDIR)/files/S32raptor-motion \
+			$(TARGET_DIR)/etc/init.d/S32raptor-motion; \
+		ln -sf raptor-motion $(TARGET_DIR)/usr/sbin/motion; \
+	fi
+
 	# Patch raptor.conf with buildroot config overrides
 	$(call THINGINO_RAPTOR_PATCH_CONF)
 
 endef
+
+# Raptor-only send2 capture (copy_photo/copy_video via raptorctl/RMR). Installed
+# from a finalize hook so it wins over package/thingino-send2's prudynt default
+# regardless of package install order. On a raptor image this is the only
+# capture path — no runtime streamer branching.
+define THINGINO_RAPTOR_INSTALL_SEND2COMMON
+	$(INSTALL) -D -m 0644 $(THINGINO_RAPTOR_PKGDIR)/files/send2common \
+		$(TARGET_DIR)/usr/share/send2common
+endef
+THINGINO_RAPTOR_TARGET_FINALIZE_HOOKS += THINGINO_RAPTOR_INSTALL_SEND2COMMON
 
 include $(BR2_EXTERNAL_THINGINO_PATH)/package/thingino-raptor/thingino-raptor-conf.mk
 
