@@ -75,15 +75,15 @@ All of them are included and each opens with a `$(filter)` on its own models,
 so exactly one file's body applies. Kconfig cannot run make and `thingino.mk`
 needs the family before `.config` exists, so the map is stated in both places;
 adding a SoC means adding it to both.
-Family files describe hardware only. Which kernels a vendor's SoCs run is a
-table in `kernels/<vendor>.mk`, because a family runs two or three of them and
-the branch is mostly decided by the architecture. `thingino.mk` reads it most
-specific first: `KERNEL_BRANCH_<family>_<version>`, else
-`KERNEL_BRANCH_<arch>_<version>`, else `KERNEL_BRANCH_<version>` for a branch
-every family shares. `KERNEL_DEFAULT_<arch>` is what a board gets when its
-defconfig does not set `KERNEL_VERSION_4`/`_7`; `KERNEL_HASH_<family>_<version>`
-pins one. A combination the table does not list is an error, not a fallback.
-A vendor with no such file names its kernel through Buildroot symbols instead.
+Family files describe hardware only. Which kernels a vendor's SoCs run lives in
+`kernels/<vendor>.mk`, because a family runs two or three of them and the branch
+is mostly decided by the architecture. That file sets `KERNEL_VERSION` when the
+defconfig set neither `KERNEL_VERSION_4` nor `_7`, then sets `KERNEL_BRANCH`,
+and `KERNEL_HASH` for a branch that is pinned. It is one chain per version,
+naming the families that differ and ending in the branch the rest of the
+architecture shares. Leaving `KERNEL_BRANCH` unset is how a combination is
+rejected: `thingino.mk` makes that an error, not a fallback. A vendor with no
+such file names its kernel through Buildroot symbols instead.
 `thingino.mk` exports key variables: `SOC_FAMILY`, `SOC_MODEL`, `SOC_RAM_MB`,
 `ISP_RMEM_MB`, `STREAMER`, etc.
 

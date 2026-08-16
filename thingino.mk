@@ -71,10 +71,6 @@ export SOC_TARGET_ARCH
 # KERNEL
 #
 
-# Which kernels a vendor's SoCs run. Absent for a vendor that names its kernel
-# through Buildroot symbols instead, which is why this include may find nothing.
--include $(BR2_EXTERNAL)/kernels/$(SOC_VENDOR).mk
-
 # What the defconfig asked for, if anything. No guard on KERNEL_VERSION being
 # empty: a value given on the command line already wins over any assignment in a
 # makefile, so guarding only ever protected an environment variable, which
@@ -85,24 +81,22 @@ else ifeq ($(KERNEL_VERSION_4),y)
 KERNEL_VERSION := 4.4.94
 endif
 
+# Which kernels a vendor's SoCs run: fills in the version when the defconfig
+# named none, and names the branch. Absent for a vendor that names its kernel
+# through Buildroot symbols instead, which is why this include may find nothing.
+-include $(BR2_EXTERNAL)/kernels/$(SOC_VENDOR).mk
+
 # A vendor that names its kernel through Buildroot symbols instead sets no
 # KERNEL_SITE, and there is nothing here to resolve -- without this the
 # ls-remote below would run on every make for a value it never reads.
 ifneq ($(KERNEL_SITE),)
 
-# Most specific wins: a family that differs, else the architecture's branch for
-# this version, else a branch every family shares. An unlisted combination is an
-# error rather than a fallback, because carrying another version's branch builds
-# a kernel that disagrees with the version everything else was told.
-KERNEL_VERSION := $(or $(KERNEL_VERSION),$(KERNEL_DEFAULT_$(SOC_ARCH)))
-KERNEL_BRANCH  := $(or $(KERNEL_BRANCH_$(SOC_FAMILY)_$(KERNEL_VERSION)),\
-                       $(KERNEL_BRANCH_$(SOC_ARCH)_$(KERNEL_VERSION)),\
-                       $(KERNEL_BRANCH_$(KERNEL_VERSION)))
-KERNEL_HASH    := $(KERNEL_HASH_$(SOC_FAMILY)_$(KERNEL_VERSION))
+# A combination the vendor's file names no branch for is an error rather than a
+# fallback, because carrying another version's branch builds a kernel that
+# disagrees with the version everything else was told.
 ifeq ($(KERNEL_BRANCH),)
 $(error SoC family '$(SOC_FAMILY)' does not run kernel '$(KERNEL_VERSION)')
 endif
-
 
 ifeq ($(KERNEL_HASH),)
 KERNEL_HASH := $(shell git ls-remote $(KERNEL_SITE) $(KERNEL_BRANCH) | head -1 | cut -f1)
