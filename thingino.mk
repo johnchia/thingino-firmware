@@ -126,8 +126,14 @@ export SOC_TARGET_ARCH
 # Names the output directory, and keeps the Ingenic default chain below -- which
 # is guarded on an empty KERNEL_VERSION -- from claiming this vendor. The kernel
 # source is named in core-sigmastar.fragment, not through KERNEL_SITE/BRANCH.
+#
+# Only a fallback: soc/sigmastar/*.mk is included above and a family that runs a
+# different kernel sets its own (infinity6c is on 5.10). Assigning unconditionally
+# here would overwrite that and then look for a config tree that does not exist.
 ifeq ($(SOC_VENDOR),sigmastar)
+ifeq ($(KERNEL_VERSION),)
 KERNEL_VERSION := 4.9
+endif
 endif
 
 # default to older kernel if none set
