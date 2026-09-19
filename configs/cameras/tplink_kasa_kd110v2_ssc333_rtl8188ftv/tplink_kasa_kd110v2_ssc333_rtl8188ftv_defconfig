@@ -34,7 +34,7 @@
 # declined by a defconfig. Left alone rather than guarded -- it is wanted
 # eventually, and narrowing a shared select for one board's flash budget is a
 # change to make deliberately if the overlay ever runs out.
-# FRAG: soc-sigmastar core-sigmastar ssl-mbedtls
+# FRAG: soc-sigmastar core-sigmastar
 
 # board.mk includes this file as a makefile before thingino.mk runs, so these
 # are read as plain make variables there and drive SOC_VENDOR/FAMILY/ARCH.

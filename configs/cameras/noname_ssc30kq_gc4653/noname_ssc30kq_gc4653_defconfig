@@ -14,7 +14,7 @@
 #
 # The sensor belongs in the target name because thingino ships one target per
 # silicon combination (cf. the eight tplink_tapo variants).
-# FRAG: soc-sigmastar core-sigmastar ssl-mbedtls
+# FRAG: soc-sigmastar core-sigmastar
 
 # board.mk includes this file as a makefile before thingino.mk runs, so all
 # three are readable there as plain make variables and drive SOC_VENDOR /
