@@ -1,4 +1,4 @@
-# SPI-NAND + UBI/UBIFS support for XBurst2 (T40/T41) kernel 4.4.94.
+# SPI-NAND + UBI/UBIFS support for XBurst2 (T40/T41/A1) kernel 4.4.94.
 #
 # Merged on top of <soc>.generic.config ONLY for NAND builds, via
 # configs/fragments/flash-nand.fragment (a profile opts in by listing
@@ -25,6 +25,10 @@ CONFIG_MTD_UBI_BLOCK=y
 # Match the fork U-Boot (CONFIG_MTD_UBI_FASTMAP=y); without it the kernel does a
 # full scan on attach and discards the fastmap U-Boot wrote, every boot.
 CONFIG_MTD_UBI_FASTMAP=y
+
+# JFFS2 write-buffering is the NAND/wbuf path. The <soc>.generic.config bases
+# leave it off - NOR profiles have no use for it - so switch it on here.
+CONFIG_JFFS2_FS_WRITEBUFFER=y
 
 # UBIFS: the read-write "overlay" volume.
 CONFIG_UBIFS_FS=y

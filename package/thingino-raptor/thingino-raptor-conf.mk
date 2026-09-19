@@ -37,13 +37,16 @@ raptor_bval = $(if $(filter y,$(BR2_PACKAGE_THINGINO_RAPTOR_CONF_$(1)_TRUE)),tru
 define THINGINO_RAPTOR_PATCH_CONF
 	CONF=$(TARGET_DIR)/etc/raptor.conf; \
 	rset() { \
-		[ -n "$$3" ] && \
-		sed -i "/^\[$$1\]/,/^[# ]*\[/{s|^[# ]*$$2 = .*|$$2 = $$3|;}" "$$CONF" || true; \
+		[ -n "$$3" ] || return 0; \
+		if sed -n "/^\[$$1\]/,/^[# ]*\[/p" "$$CONF" | grep -qE "^[# ]*$$2 = "; then \
+			sed -i "/^\[$$1\]/,/^[# ]*\[/{s|^[# ]*$$2 = .*|$$2 = $$3|;}" "$$CONF"; \
+		else \
+			sed -i "/^\[$$1\]/a $$2 = $$3" "$$CONF"; \
+		fi; \
 	}; \
 	\
 	if [ "$(BR2_THINGINO_IMAGE_SENSOR_QTY)" -gt 1 ] 2>/dev/null; then \
 		sed -i 's/^\[sensor\]/[sensor0]/' "$$CONF"; \
-		sed -i 's/^# \[sensor0\]/[sensor0]/' "$$CONF"; \
 		sed -i 's/^# \[sensor1\]/[sensor1]/' "$$CONF"; \
 		sed -i 's/^# \[mipi_switch\]/[mipi_switch]/' "$$CONF"; \
 		sed -i 's/^# \[sensor1_image\]/[sensor1_image]/' "$$CONF"; \
@@ -75,6 +78,20 @@ define THINGINO_RAPTOR_PATCH_CONF
 	rset sensor1 i2c_adapter "$(call qstrip,$(BR2_PACKAGE_THINGINO_RAPTOR_CONF_SENSOR1_I2C_ADAPTER))"; \
 	rset sensor1 sensor_id "$(call qstrip,$(BR2_PACKAGE_THINGINO_RAPTOR_CONF_SENSOR1_SENSOR_ID))"; \
 	rset sensor1 fps "$(call qstrip,$(BR2_PACKAGE_THINGINO_RAPTOR_CONF_SENSOR1_FPS))"; \
+	rset sensor1 width "$(call qstrip,$(BR2_PACKAGE_THINGINO_RAPTOR_CONF_SENSOR1_WIDTH))"; \
+	rset sensor1 height "$(call qstrip,$(BR2_PACKAGE_THINGINO_RAPTOR_CONF_SENSOR1_HEIGHT))"; \
+	rset sensor0 rst_gpio "$(call qstrip,$(BR2_PACKAGE_THINGINO_RAPTOR_CONF_SENSOR0_RST_GPIO))"; \
+	rset sensor0 pwdn_gpio "$(call qstrip,$(BR2_PACKAGE_THINGINO_RAPTOR_CONF_SENSOR0_PWDN_GPIO))"; \
+	rset sensor0 power_gpio "$(call qstrip,$(BR2_PACKAGE_THINGINO_RAPTOR_CONF_SENSOR0_POWER_GPIO))"; \
+	rset sensor0 boot "$(call qstrip,$(BR2_PACKAGE_THINGINO_RAPTOR_CONF_SENSOR0_BOOT))"; \
+	rset sensor0 mclk "$(call qstrip,$(BR2_PACKAGE_THINGINO_RAPTOR_CONF_SENSOR0_MCLK))"; \
+	rset sensor0 video_interface "$(call qstrip,$(BR2_PACKAGE_THINGINO_RAPTOR_CONF_SENSOR0_VIDEO_INTERFACE))"; \
+	rset sensor1 rst_gpio "$(call qstrip,$(BR2_PACKAGE_THINGINO_RAPTOR_CONF_SENSOR1_RST_GPIO))"; \
+	rset sensor1 pwdn_gpio "$(call qstrip,$(BR2_PACKAGE_THINGINO_RAPTOR_CONF_SENSOR1_PWDN_GPIO))"; \
+	rset sensor1 power_gpio "$(call qstrip,$(BR2_PACKAGE_THINGINO_RAPTOR_CONF_SENSOR1_POWER_GPIO))"; \
+	rset sensor1 boot "$(call qstrip,$(BR2_PACKAGE_THINGINO_RAPTOR_CONF_SENSOR1_BOOT))"; \
+	rset sensor1 mclk "$(call qstrip,$(BR2_PACKAGE_THINGINO_RAPTOR_CONF_SENSOR1_MCLK))"; \
+	rset sensor1 video_interface "$(call qstrip,$(BR2_PACKAGE_THINGINO_RAPTOR_CONF_SENSOR1_VIDEO_INTERFACE))"; \
 	\
 	rset mipi_switch enabled "$(call raptor_bval,MIPI_SWITCH_ENABLED)"; \
 	rset mipi_switch switch_gpio "$(call qstrip,$(BR2_PACKAGE_THINGINO_RAPTOR_CONF_MIPI_SWITCH_GPIO))"; \
@@ -233,6 +250,7 @@ define THINGINO_RAPTOR_PATCH_CONF
 	rset rtsp session_timeout "$(call qstrip,$(BR2_PACKAGE_THINGINO_RAPTOR_CONF_RTSP_SESSION_TIMEOUT))"; \
 	rset rtsp tcp_sndbuf "$(call qstrip,$(BR2_PACKAGE_THINGINO_RAPTOR_CONF_RTSP_TCP_SNDBUF))"; \
 	rset rtsp backchannel "$(call raptor_bval,RTSP_BACKCHANNEL)"; \
+	rset rtsp backchannel_codecs "$(call qstrip,$(BR2_PACKAGE_THINGINO_RAPTOR_CONF_RTSP_BACKCHANNEL_CODECS))"; \
 	rset rtsp sei_timecode "$(call raptor_bval,RTSP_SEI_TIMECODE)"; \
 	\
 	rset http enabled "$(call raptor_bval,HTTP_ENABLED)"; \
@@ -283,6 +301,7 @@ define THINGINO_RAPTOR_PATCH_CONF
 	rset ircut night_luma "$(call qstrip,$(BR2_PACKAGE_THINGINO_RAPTOR_CONF_IRCUT_NIGHT_LUMA))"; \
 	rset ircut night_gain "$(call qstrip,$(BR2_PACKAGE_THINGINO_RAPTOR_CONF_IRCUT_NIGHT_GAIN))"; \
 	rset ircut day_gain_pct "$(call qstrip,$(BR2_PACKAGE_THINGINO_RAPTOR_CONF_IRCUT_DAY_GAIN_PCT))"; \
+	rset ircut night_fps "$(call qstrip,$(BR2_PACKAGE_THINGINO_RAPTOR_CONF_IRCUT_NIGHT_FPS))"; \
 	rset ircut adc_channel "$(call qstrip,$(BR2_PACKAGE_THINGINO_RAPTOR_CONF_IRCUT_ADC_CHANNEL))"; \
 	rset ircut adc_night "$(call qstrip,$(BR2_PACKAGE_THINGINO_RAPTOR_CONF_IRCUT_ADC_NIGHT))"; \
 	rset ircut adc_day "$(call qstrip,$(BR2_PACKAGE_THINGINO_RAPTOR_CONF_IRCUT_ADC_DAY))"; \
@@ -317,6 +336,11 @@ define THINGINO_RAPTOR_PATCH_CONF
 	rset recording sei_timecode "$(call raptor_bval,RECORDING_SEI_TIMECODE)"; \
 	rset recording sign "$(call raptor_bval,RECORDING_SIGN)"; \
 	rset recording sign_key "$(call qstrip,$(BR2_PACKAGE_THINGINO_RAPTOR_CONF_RECORDING_SIGN_KEY))"; \
+	rset timelapse enabled "$(call raptor_bval,TIMELAPSE_ENABLED)"; \
+	rset timelapse interval "$(call qstrip,$(BR2_PACKAGE_THINGINO_RAPTOR_CONF_TIMELAPSE_INTERVAL))"; \
+	rset timelapse playback_fps "$(call qstrip,$(BR2_PACKAGE_THINGINO_RAPTOR_CONF_TIMELAPSE_PLAYBACK_FPS))"; \
+	rset timelapse file_frames "$(call qstrip,$(BR2_PACKAGE_THINGINO_RAPTOR_CONF_TIMELAPSE_FILE_FRAMES))"; \
+	rset timelapse max_mb "$(call qstrip,$(BR2_PACKAGE_THINGINO_RAPTOR_CONF_TIMELAPSE_MAX_MB))"; \
 	\
 	rset webrtc enabled "$(call raptor_bval,WEBRTC_ENABLED)"; \
 	rset webrtc udp_port "$(call qstrip,$(BR2_PACKAGE_THINGINO_RAPTOR_CONF_WEBRTC_UDP_PORT))"; \

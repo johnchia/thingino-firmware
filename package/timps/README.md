@@ -88,20 +88,45 @@ The preview page talks to timps directly (see below).
   `?stream=motion` instead of polling; config keys `events.enabled` /
   `events.stats_ms` / `events.max_clients` (see the conf example).
 
-## Web UI preview (raptor pattern)
+## Web UI preview (same-name install-order override)
 
-When the timps streamer is chosen, `package/thingino-webui` installs
-`files/www/preview-timps.html` as `/var/www/preview.html`
-(`THINGINO_WEBUI_PREVIEW_HTML` switch in `thingino-webui.mk`, exactly like
-`preview-raptor.html` for raptor — no finalize-hook override anymore).
+`files/www/preview.html` lives in this package under the exact filename
+`thingino-webui` uses for its own core preview page, and is installed
+straight over `/var/www/preview.html` — the same overlay `timps.mk` already
+does for its other ~15 native pages (`TIMPS_INSTALL_WEBUI_CGIS`'s `*.html`
+loop). raptor does the same with its own `preview.html`; prudynt-t installs
+none, so the core page stays.
+
+The whole timps WebUI overlay is installed in timps's **install** step
+(`TIMPS_POST_INSTALL_TARGET_HOOKS`, with `TIMPS_DEPENDENCIES +=
+thingino-webui` for ordering), not from a finalize hook. That placement is
+what makes the overwrite win *and* still get the plugin layer applied:
+`thingino-webui`'s `assemble_plugins.py` reads and injects into whatever is
+on disk at `/var/www/*.html` from its own finalize hook, which runs once, and
+only after every package has finished installing — so our page has already
+replaced the stock one by the time assembly sees it, and comes out the other
+side with `<script src="/a/plugins.js">`, the `THINGINO_PLUGIN_PREVIEW_BODY`
+marker filled in, and every plugin's preview scripts, exactly like the core
+page would have. A finalize hook of our own would run too late (after
+assembly) and strip the page of its plugin layer instead — see the ordering
+comment above `TIMPS_INSTALL_WEBUI_CGIS` in `timps.mk`.
 
 That page is a **native MSE/fMP4 player** (no iframe): it fetches
 `http://<location.hostname>:8880/stream.mp4?chn=N` and drives a MediaSource
 SourceBuffer with the same queue/eviction/live-edge logic as timps's
 embedded player (`src/mp4/httpd.c`, `PLAYER_TAIL`); codec strings probed:
-`avc1.640028` (+ `mp4a.40.2`), `hvc1.1.6.L123.B0`. The motor joystick and
-`/a/preview-motors.js` are carried over unchanged from `preview-raptor.html`,
-so PTZ via `/x/json-motor.cgi` keeps working.
+`avc1.640028` (+ `mp4a.40.2`), `hvc1.1.6.L123.B0`. The motor joystick overlay
+and `/a/preview-motors.js` are contributed by `thingino-motors`' own manifest
+via the marker above (no hand-copied markup in this package), so PTZ via
+`/x/json-motor.cgi` keeps working.
+
+**WebSocket PTZ:** a timps build with PTZ hardware also has the option of
+a WebSocket-based control path for `thingino-motors` (`ws://`/`wss://`,
+replacing per-move CGI round trips with a persistent socket) instead of
+the CGI-only path above. That daemon and its Kconfig option
+(`BR2_PACKAGE_THINGINO_MOTORS_WS`) live only on
+<https://github.com/Lu-Fi/thingino-firmware> (branch `ciao`) for now, not
+in this tree — build from there if you want it.
 
 The motion-grid overlay (`/a/preview-motion.js`) gets the per-boot token
 from `/x/timps-token.cgi`, probes `GET /control` once (feature detection +
@@ -125,6 +150,61 @@ the motion overlay's single `/x/timps-token.cgi` fetch) to the
 are set in timps.conf. Without a token (endpoint unavailable) the old
 behavior remains: open `http://<ip>:8880/` once to cache Basic credentials,
 or leave timps's HTTP auth empty — the 401 hint in the status line stays.
+
+## Preview-page talk button (browser mic → camera speaker)
+
+`files/www/a/preview-talk.js` adds a microphone button to the preview page's
+control row (`#ms-talk` in `preview.html`, with its own `#ms-talk-status`
+line so it never clobbers the player's status text). Pressed, it captures the
+visitor's microphone, G.711 mu-law-encodes it in the page and streams 20 ms
+binary frames over a WebSocket to `wss://<host>:8880/talk`, where timps
+decodes them into the same `IMP_AO` speaker path the ONVIF/RTSP backchannel
+uses — a browser cannot speak RTSP/RTP, which is the entire reason that
+endpoint exists. Pressed again (or on `pagehide`) it sends a real close frame
+(1000) so `talk_ws.c` runs `bc_release()` immediately instead of waiting out
+its stale-owner timeout.
+
+The script is installed unconditionally with the rest of `files/www/a/*`
+(WebUI + `_CONTROL` builds) and the button is **runtime**-gated, hidden not
+disabled, exactly like `/a/preview-motion.js`: it takes the per-boot token
+from `/x/timps-token.cgi` (or the shared `window.timpsTokenInfo` promise),
+probes `GET /control` and reveals itself only when
+`caps.backchannel.talk_ws == 1` — which the daemon reports only when the
+feature is compiled **and** `audio.talk_ws = 1` **and** the backchannel
+pipeline came up at boot. The probe retries with exponential backoff (1 s to
+30 s) rather than giving up on one transient failure. Three further gates are
+permanent for the page load and skip the probe entirely: `timps-token.cgi`
+reporting `tls: false` (`/talk` answers 426 on a plaintext listener), no
+`navigator.mediaDevices.getUserMedia` (refused outside a secure context), and
+no `AudioContext`. Unlike the motion overlay this reveal is one-way:
+`audio.talk_ws` is restart-only, so once `/control` says the endpoint is
+served it stays served for the life of the page.
+
+Rate handling is worth knowing about when reading the code: the page asks for
+an 8 kHz `AudioContext` (mu-law's native rate) but never assumes it got one —
+iOS Safari commonly forces 48 kHz — so it reads `ctx.sampleRate` back, checks
+it against timps' accepted list (8000/16000/24000/32000/44100/48000; `TALK_RATES`
+in `talk_ws.c`, kept in sync by hand) and passes it as `?rate=`. Capture runs
+through a `ScriptProcessorNode` terminated in a muted gain node (a
+`ScriptProcessorNode` only runs while connected to a destination, and routing
+the mic to the page's own speakers would be an instant feedback loop);
+`getUserMedia` is asked for browser-side `echoCancellation` so the camera's
+own audio playing out of those speakers is not sent back — the camera-side
+half of that is timps' `audio.aec`. Client-side backpressure drops the queue
+past ~200 ms of `bufferedAmount`, on top of the server's own drop-if-behind
+guard. Close codes are reported in the status line: 1008 = another talker
+holds the speaker, 1001 = idle timeout.
+
+Kconfig: `BR2_PACKAGE_TIMPS_BC_WS` (off by default) sets `USE_BC_WS=1` in
+`timps.mk`. It `depends on` `BR2_PACKAGE_TIMPS_BACKCHANNEL`,
+`BR2_PACKAGE_TIMPS_TLS` and `BR2_PACKAGE_TIMPS_CONTROL` — TLS because
+`getUserMedia()` needs a secure context, `_CONTROL` because the per-boot
+token machinery a `WebSocket` constructor depends on (it cannot set request
+headers, so `?token=` is its only credential) compiles only there. mbedTLS is
+deliberately **not** `select`ed here: `_TLS` already selects it, and a second
+select for the same package is what produced the "recursive dependency
+detected" breakage documented in thingino-motors' WS_TLS option. Costs ~8 KB
+of text (RFC 6455 framing, SHA-1, the endpoint itself) and no new library.
 
 ## No snapshot proxy CGIs
 
@@ -177,8 +257,15 @@ per-stream `audio_enabled`, and the remaining `prudyntctl events` consumers
 
 timps generates a random **per-boot token** and writes it to
 `/run/timps.token` (0640). `timps-token.cgi` (WebUI session auth via
-`auth.sh`) serves it as `{"token":"...","port":8880}` (port/token-file path
-read from `/etc/timps.conf`). With it a WebUI page can skip the localhost
+`auth.sh`) serves it as `{"token":"...","port":8880,"scheme":"..."}`
+(port/token-file path read from `/etc/timps.conf`). `scheme` mirrors the
+`http.https` tri-state — `"http"` (0), `"both"` (1) or `"https"` (2) — and is
+what the JS must use to build the URL: on `"both"` timps answers either scheme
+on that one port, so the page follows **its own** `location.protocol` rather
+than guessing, which is what lets an http:// and an https:// WebUI page both
+reach the preview without a mixed-content block. A legacy `"tls"` bool is
+still emitted (true for 1 and 2) for JS that predates `scheme`.
+With it a WebUI page can skip the localhost
 bridge CGIs and call timps **directly from the browser**: fetch the token
 once, then `fetch('http://<host>:8880/control', {method:'POST', headers:
 {'X-Timps-Token': token}, body: json})` — timps answers the CORS preflight

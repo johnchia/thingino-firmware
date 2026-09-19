@@ -6,6 +6,7 @@
     "ir940": 14,
     "ircut": "59 60",
     "mmc_cd": 61,
+    "speaker": 63,
     "wlan": 53
   },
   "motors": {
@@ -17,7 +18,14 @@
     "invert_x": false,
     "invert_y": false,
     "is_spi": false,
-    "pos_0": "1550,347",
+    "presets": [
+      {
+        "id": 0,
+        "x": 1550,
+        "y": 347,
+        "description": "Home"
+      }
+    ],
     "speed_pan": 500,
     "speed_tilt": 500,
     "steps_pan": 3100,

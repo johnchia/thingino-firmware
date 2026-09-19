@@ -3,6 +3,7 @@
     "ir850": 14,
     "ircut": "59 60",
     "mmc_cd": 49,
+    "speaker": 42,
     "white": 47,
     "wlan": {
       "pin": 43,
@@ -18,7 +19,14 @@
     "invert_x": false,
     "invert_y": false,
     "is_spi": false,
-    "pos_0": "3350,200",
+    "presets": [
+      {
+        "id": 0,
+        "x": 3350,
+        "y": 200,
+        "description": "Home"
+      }
+    ],
     "speed_pan": 900,
     "speed_tilt": 900,
     "steps_pan": 6500,

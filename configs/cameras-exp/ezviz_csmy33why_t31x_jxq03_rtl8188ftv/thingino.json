@@ -3,6 +3,7 @@
     "button_reset": 6,
     "ir850": 14,
     "mmc_cd": 63,
+    "speaker": 9,
     "wlan": {
       "pin": 7,
       "active_low": true
@@ -17,7 +18,6 @@
     "invert_x": false,
     "invert_y": false,
     "is_spi": false,
-    "pos_0": "",
     "speed_pan": 900,
     "speed_tilt": 900,
     "steps_pan": 4000,

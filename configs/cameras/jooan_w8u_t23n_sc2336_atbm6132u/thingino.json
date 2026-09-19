@@ -7,6 +7,10 @@
     "sensor_1": 18,
     "sensor_2": 16,
     "sensor_switch": 7,
+    "speaker": {
+      "pin": 63,
+      "active_low": true
+    },
     "white": 60,
     "wlan": {
       "pin": 6,
@@ -22,7 +26,14 @@
     "invert_x": false,
     "invert_y": false,
     "is_spi": false,
-    "pos_0": "6000,515",
+    "presets": [
+      {
+        "id": 0,
+        "x": 6000,
+        "y": 515,
+        "description": "Home"
+      }
+    ],
     "speed_pan": 900,
     "speed_tilt": 900,
     "steps_pan": 11900,

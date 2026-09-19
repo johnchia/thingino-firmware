@@ -4,6 +4,10 @@
     "ir850": 81,
     "ircut": "79 80",
     "mmc_cd": 52,
+    "speaker": {
+      "pin": 63,
+      "active_low": true
+    },
     "white": 82
   },
   "motors": {
@@ -15,7 +19,14 @@
     "invert_x": false,
     "invert_y": false,
     "is_spi": false,
-    "pos_0": "2000,650",
+    "presets": [
+      {
+        "id": 0,
+        "x": 2000,
+        "y": 650,
+        "description": "Home"
+      }
+    ],
     "speed_pan": 900,
     "speed_tilt": 900,
     "steps_pan": 4000,

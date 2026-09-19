@@ -4,6 +4,10 @@
     "ir940": 45,
     "ircut": "57 58",
     "mmc_cd": 50,
+    "speaker": {
+      "pin": 39,
+      "active_low": true
+    },
     "wlan": {
       "pin": 47,
       "active_low": true
@@ -18,7 +22,14 @@
     "invert_x": false,
     "invert_y": false,
     "is_spi": false,
-    "pos_0": "1900,500",
+    "presets": [
+      {
+        "id": 0,
+        "x": 1900,
+        "y": 500,
+        "description": "Home"
+      }
+    ],
     "speed_pan": 900,
     "speed_tilt": 900,
     "steps_pan": 3800,

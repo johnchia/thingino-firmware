@@ -1,19 +1,24 @@
 PRUDYNT_T_SITE_METHOD = git
-# PRUDYNT_T_SITE = https://github.com/gtxaspec/prudynt-t
 PRUDYNT_T_SITE = https://github.com/themactep/prudynt-t
 PRUDYNT_T_SITE_BRANCH = stable
-PRUDYNT_T_VERSION = d5336b3d77f5c20e2c7add9b5aa2c0c435cd91e0
+PRUDYNT_T_VERSION = 354b1b4bde4aa67860021531b85549d88ee1717c
 
 PRUDYNT_T_OVERRIDE_FILE = $(BR2_EXTERNAL_THINGINO_PATH)/$(CAMERA_SUBDIR)/$(CAMERA)/prudynt.json
 
 PRUDYNT_T_GIT_SUBMODULES = YES
 
 PRUDYNT_T_DEPENDENCIES += ingenic-lib
+ifeq ($(BR2_PACKAGE_OPENIMP),y)
+PRUDYNT_T_DEPENDENCIES += openimp
+endif
+ifeq ($(BR2_PACKAGE_INGENIC_SYSTEM_LIBS_NEO),y)
+PRUDYNT_T_DEPENDENCIES += ingenic-system-libs-neo
+endif
 ifeq ($(BR2_PACKAGE_LIBAUDIOPROCESS_NEO),y)
-	PRUDYNT_T_DEPENDENCIES += libaudioprocess-neo
+PRUDYNT_T_DEPENDENCIES += libaudioprocess-neo
 endif
 PRUDYNT_T_DEPENDENCIES += host-thingino-jct thingino-jct
-PRUDYNT_T_DEPENDENCIES += thingino-libcurl
+PRUDYNT_T_DEPENDENCIES += thingino-libcurl thingino-webui thingino-agent
 
 ifeq ($(BR2_PACKAGE_PRUDYNT_T_FFMPEG),y)
 	PRUDYNT_T_DEPENDENCIES += thingino-ffmpeg
@@ -69,6 +74,10 @@ ifeq ($(BR2_PACKAGE_PRUDYNT_T_AAC),y)
 	PRUDYNT_T_USE_AAC = 1
 else
 	PRUDYNT_T_USE_AAC = 0
+endif
+
+ifeq ($(BR2_PACKAGE_PRUDYNT_T_OSD_FONT_LIBSCHRIFT),y)
+	PRUDYNT_T_DEPENDENCIES += libschrift
 endif
 
 ifeq ($(BR2_TOOLCHAIN_USES_MUSL),y)
@@ -198,10 +207,18 @@ define PRUDYNT_T_BUILD_CMDS
 		USE_AAC=$(PRUDYNT_T_USE_AAC) \
 		USE_PREBUFFER=$(PRUDYNT_T_PREBUFFER_ENABLED) \
 		USE_OSD_BURNIN=$(if $(BR2_PACKAGE_PRUDYNT_T_OSD_BURNIN),1,0) \
+		USE_OSD_FONT8X8=$(if $(BR2_PACKAGE_PRUDYNT_T_OSD_FONT_8X8),1,0) \
+		USE_OSD_FONT_UNIFONT=$(if $(BR2_PACKAGE_PRUDYNT_T_OSD_FONT_UNIFONT),1,0) \
+		USE_OSD_FONT_LIBSCHRIFT=$(if $(BR2_PACKAGE_PRUDYNT_T_OSD_FONT_LIBSCHRIFT),1,0) \
 		-C $(@D) all commit_tag=$(shell cd $(PRUDYNT_T_OVERRIDE_SRCDIR) 2>/dev/null && git show -s --format=%h 2>/dev/null || git show -s --format=%h 2>/dev/null || echo unknown)
 endef
 
 define PRUDYNT_T_INSTALL_TARGET_CMDS
+	# Install the thingino-agent backend adapter at the fixed path, overwriting
+	# the null fallback installed by thingino-agent.
+	$(INSTALL) -D -m 0644 $(PRUDYNT_T_PKGDIR)/files/agent-adapter \
+		$(TARGET_DIR)/usr/libexec/agent/adapter.sh
+
 	# Always install stripped binary for firmware (keeps image size small)
 	$(TARGET_CROSS)strip $(@D)/bin/prudynt -o $(TARGET_DIR)/usr/bin/prudynt
 	chmod 755 $(TARGET_DIR)/usr/bin/prudynt
@@ -303,31 +320,12 @@ define PRUDYNT_T_INSTALL_TARGET_CMDS
 	$(INSTALL) -D -m 0755 $(PRUDYNT_T_PKGDIR)/files/metrics \
 		$(TARGET_DIR)/var/www/x/metrics
 
-	# send2 scripts
-	$(INSTALL) -D -m 0644 $(PRUDYNT_T_PKGDIR)/files/send2.json \
-		$(TARGET_DIR)/etc/send2.json
+	# Shared helpers for motion/timelapse/audio scripts. send2* tools now ship
+	# from package/thingino-send2 (selected via Config.in).
 	$(INSTALL) -D -m 0644 $(PRUDYNT_T_PKGDIR)/files/prudynt-helpers \
 		$(TARGET_DIR)/usr/share/prudynt-helpers
-	$(INSTALL) -D -m 0644 $(PRUDYNT_T_PKGDIR)/files/send2common \
-		$(TARGET_DIR)/usr/share/send2common
-	$(INSTALL) -D -m 0755 $(PRUDYNT_T_PKGDIR)/files/send2email \
-		$(TARGET_DIR)/usr/sbin/send2email
-	$(INSTALL) -D -m 0755 $(PRUDYNT_T_PKGDIR)/files/send2ftp \
-		$(TARGET_DIR)/usr/sbin/send2ftp
-	$(INSTALL) -D -m 0755 $(PRUDYNT_T_PKGDIR)/files/send2gphotos \
-		$(TARGET_DIR)/usr/sbin/send2gphotos
-	$(INSTALL) -D -m 0755 $(PRUDYNT_T_PKGDIR)/files/send2gotify \
-		$(TARGET_DIR)/usr/sbin/send2gotify
-	$(INSTALL) -D -m 0755 $(PRUDYNT_T_PKGDIR)/files/send2mqtt \
-		$(TARGET_DIR)/usr/sbin/send2mqtt
-	$(INSTALL) -D -m 0755 $(PRUDYNT_T_PKGDIR)/files/send2ntfy \
-		$(TARGET_DIR)/usr/sbin/send2ntfy
-	$(INSTALL) -D -m 0755 $(PRUDYNT_T_PKGDIR)/files/send2storage \
-		$(TARGET_DIR)/usr/sbin/send2storage
-	$(INSTALL) -D -m 0755 $(PRUDYNT_T_PKGDIR)/files/send2telegram \
-		$(TARGET_DIR)/usr/sbin/send2telegram
-	$(INSTALL) -D -m 0755 $(PRUDYNT_T_PKGDIR)/files/send2webhook \
-		$(TARGET_DIR)/usr/sbin/send2webhook
+	$(INSTALL) -D -m 0755 $(PRUDYNT_T_PKGDIR)/files/playonspeaker \
+		$(TARGET_DIR)/usr/sbin/playonspeaker
 
 	# scripts (audio)
 	$(INSTALL) -D -m 0755 $(PRUDYNT_T_PKGDIR)/files/microphone \
@@ -344,6 +342,15 @@ define PRUDYNT_T_INSTALL_TARGET_CMDS
 	# services
 	$(INSTALL) -D -m 0755 $(PRUDYNT_T_PKGDIR)/files/S31prudynt \
 		$(TARGET_DIR)/etc/init.d/S31prudynt
+	# Recording storage manager (reads the recorder section of prudynt.json)
+	if [ "$(BR2_THINGINO_DEV_IPCAM)" = "y" ]; then \
+		$(INSTALL) -D -m 0755 $(PRUDYNT_T_PKGDIR)/files/S95recordmgr \
+			$(TARGET_DIR)/etc/init.d/S95recordmgr; \
+		$(INSTALL) -D -m 0755 $(PRUDYNT_T_PKGDIR)/files/recordmgr \
+			$(TARGET_DIR)/usr/sbin/recordmgr; \
+	else \
+		rm -f $(TARGET_DIR)/etc/init.d/S95recordmgr $(TARGET_DIR)/usr/sbin/recordmgr; \
+	fi
 #	$(INSTALL) -D -m 0755 $(PRUDYNT_T_PKGDIR)/files/S32prudyntwd \
 #		$(TARGET_DIR)/etc/init.d/S32prudyntwd
 	if [ "$(BR2_PACKAGE_THINGINO_ONVIF)" = "y" ]; then \
@@ -388,6 +395,84 @@ define PRUDYNT_T_INSTALL_TARGET_CMDS
 		echo "  gdb /usr/bin/prudynt -s /mnt/nfs/$(CAMERA)/usr/lib/debug/usr/bin/prudynt.debug" >> $(BR2_THINGINO_NFS)/$(CAMERA)/usr/share/prudynt-debug-info.txt; \
 		echo "Debug tools installed to NFS: prudynt-debug-helper, prudynt-crash-watch, prudynt-test-memory"; \
 	fi
+
+	# WebUI plugin files (streamer pages, CGIs, JavaScript)
+	$(INSTALL) -D -m 0644 $(PRUDYNT_T_PKGDIR)/files/prudynt.webui.json \
+		$(TARGET_DIR)/var/www/a/plugins/prudynt.webui.json
+
+	# HTML pages
+	$(INSTALL) -D -m 0644 $(PRUDYNT_T_PKGDIR)/files/www/config-audio.html \
+		$(TARGET_DIR)/var/www/config-audio.html
+	$(INSTALL) -D -m 0644 $(PRUDYNT_T_PKGDIR)/files/www/streamer-image.html \
+		$(TARGET_DIR)/var/www/streamer-image.html
+	$(INSTALL) -D -m 0644 $(PRUDYNT_T_PKGDIR)/files/www/streamer-main.html \
+		$(TARGET_DIR)/var/www/streamer-main.html
+	$(INSTALL) -D -m 0644 $(PRUDYNT_T_PKGDIR)/files/www/streamer-osd.html \
+		$(TARGET_DIR)/var/www/streamer-osd.html
+	$(INSTALL) -D -m 0644 $(PRUDYNT_T_PKGDIR)/files/www/config-rtsp.html \
+		$(TARGET_DIR)/var/www/config-rtsp.html
+	$(INSTALL) -D -m 0644 $(PRUDYNT_T_PKGDIR)/files/www/tool-record.html \
+		$(TARGET_DIR)/var/www/tool-record.html
+	$(INSTALL) -D -m 0644 $(PRUDYNT_T_PKGDIR)/files/www/streamer-sensor.html \
+		$(TARGET_DIR)/var/www/streamer-sensor.html
+	$(INSTALL) -D -m 0644 $(PRUDYNT_T_PKGDIR)/files/www/streamer-substream.html \
+		$(TARGET_DIR)/var/www/streamer-substream.html
+	$(INSTALL) -D -m 0644 $(PRUDYNT_T_PKGDIR)/files/www/tool-timelapse.html \
+		$(TARGET_DIR)/var/www/tool-timelapse.html
+
+	# JavaScript
+	$(INSTALL) -D -m 0644 $(PRUDYNT_T_PKGDIR)/files/www/a/audio.js \
+		$(TARGET_DIR)/var/www/a/audio.js
+	$(INSTALL) -D -m 0644 $(PRUDYNT_T_PKGDIR)/files/www/a/sei-osd.js \
+		$(TARGET_DIR)/var/www/a/sei-osd.js
+	$(INSTALL) -D -m 0644 $(PRUDYNT_T_PKGDIR)/files/www/a/config-rtsp.js \
+		$(TARGET_DIR)/var/www/a/config-rtsp.js
+	$(INSTALL) -D -m 0644 $(PRUDYNT_T_PKGDIR)/files/www/a/tool-record.js \
+		$(TARGET_DIR)/var/www/a/tool-record.js
+	$(INSTALL) -D -m 0644 $(PRUDYNT_T_PKGDIR)/files/www/a/preview-osd.js \
+		$(TARGET_DIR)/var/www/a/preview-osd.js
+	$(INSTALL) -D -m 0644 $(PRUDYNT_T_PKGDIR)/files/www/a/streamer-config.js \
+		$(TARGET_DIR)/var/www/a/streamer-config.js
+	$(INSTALL) -D -m 0644 $(PRUDYNT_T_PKGDIR)/files/www/a/tool-timelapse.js \
+		$(TARGET_DIR)/var/www/a/tool-timelapse.js
+
+	# CGI scripts
+	$(INSTALL) -D -m 0755 $(PRUDYNT_T_PKGDIR)/files/www/x/ch0.jpg \
+		$(TARGET_DIR)/var/www/x/ch0.jpg
+	$(INSTALL) -D -m 0755 $(PRUDYNT_T_PKGDIR)/files/www/x/ch0.mjpg \
+		$(TARGET_DIR)/var/www/x/ch0.mjpg
+	$(INSTALL) -D -m 0755 $(PRUDYNT_T_PKGDIR)/files/www/x/ch1.jpg \
+		$(TARGET_DIR)/var/www/x/ch1.jpg
+	$(INSTALL) -D -m 0755 $(PRUDYNT_T_PKGDIR)/files/www/x/ch1.mjpg \
+		$(TARGET_DIR)/var/www/x/ch1.mjpg
+	$(INSTALL) -D -m 0755 $(PRUDYNT_T_PKGDIR)/files/www/x/dl0.jpg \
+		$(TARGET_DIR)/var/www/x/dl0.jpg
+	$(INSTALL) -D -m 0755 $(PRUDYNT_T_PKGDIR)/files/www/x/dl1.jpg \
+		$(TARGET_DIR)/var/www/x/dl1.jpg
+	$(INSTALL) -D -m 0755 $(PRUDYNT_T_PKGDIR)/files/www/x/events.cgi \
+		$(TARGET_DIR)/var/www/x/events.cgi
+	$(INSTALL) -D -m 0755 $(PRUDYNT_T_PKGDIR)/files/www/x/json-imaging.cgi \
+		$(TARGET_DIR)/var/www/x/json-imaging.cgi
+	$(INSTALL) -D -m 0755 $(PRUDYNT_T_PKGDIR)/files/www/x/json-osd-sei.cgi \
+		$(TARGET_DIR)/var/www/x/json-osd-sei.cgi
+	$(INSTALL) -D -m 0755 $(PRUDYNT_T_PKGDIR)/files/www/x/json-config-rtsp.cgi \
+		$(TARGET_DIR)/var/www/x/json-config-rtsp.cgi
+	$(INSTALL) -D -m 0755 $(PRUDYNT_T_PKGDIR)/files/www/x/tool-record.cgi \
+		$(TARGET_DIR)/var/www/x/tool-record.cgi
+	$(INSTALL) -D -m 0755 $(PRUDYNT_T_PKGDIR)/files/www/x/json-prudynt.cgi \
+		$(TARGET_DIR)/var/www/x/json-prudynt.cgi
+	$(INSTALL) -D -m 0755 $(PRUDYNT_T_PKGDIR)/files/www/x/json-prudynt-config.cgi \
+		$(TARGET_DIR)/var/www/x/json-prudynt-config.cgi
+	$(INSTALL) -D -m 0755 $(PRUDYNT_T_PKGDIR)/files/www/x/json-prudynt-save.cgi \
+		$(TARGET_DIR)/var/www/x/json-prudynt-save.cgi
+	$(INSTALL) -D -m 0755 $(PRUDYNT_T_PKGDIR)/files/www/x/preview.cgi \
+		$(TARGET_DIR)/var/www/x/preview.cgi
+	$(INSTALL) -D -m 0755 $(PRUDYNT_T_PKGDIR)/files/www/x/restart-prudynt.cgi \
+		$(TARGET_DIR)/var/www/x/restart-prudynt.cgi
+	$(INSTALL) -D -m 0755 $(PRUDYNT_T_PKGDIR)/files/www/x/tool-timelapse.cgi \
+		$(TARGET_DIR)/var/www/x/tool-timelapse.cgi
+	$(INSTALL) -D -m 0755 $(PRUDYNT_T_PKGDIR)/files/www/x/video.mjpg \
+		$(TARGET_DIR)/var/www/x/video.mjpg
 endef
 
 $(eval $(generic-package))

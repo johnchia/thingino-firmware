@@ -1,9 +1,19 @@
 #!/bin/bash
+# shellcheck disable=SC2086,SC2029,SC2001
+# SC2086: $SSH_OPTS is a space-separated list that must word-split.
+#   $REMOTE_HOST is always set and contains no spaces or glob chars.
+# SC2029: remote_run's $1 intentionally expands on the client side.
+# SC2001: sed 's/M@.*//' clearer than ${var%%M@*} for rmem parsing.
 
 die() {
 	echo -e "\e[38;5;160m$1\e[0m" >&2
 	exit 1
 }
+
+set -eu
+# NOTE: no pipefail - the sysupgrade pipeline at line ~261 captures
+# ${PIPESTATUS[0]} to check remote_run's exit code independently of
+# tee; pipefail would kill the script before PIPESTATUS can be read.
 
 FORCE=0
 SKIP_SPACE_CHECK=0
@@ -11,6 +21,7 @@ MODE=full
 DO_BACKUP=0
 CAMERA_IP_ADDRESS=""
 LOCAL_FW_FILE=""
+TRIMMED_FILES=""
 while getopts "fBnm:a:p:" opt; do
 	case "$opt" in
 		f) FORCE=1 ;;
@@ -40,21 +51,21 @@ esac
 [ -z "$CAMERA_IP_ADDRESS" ] && die "No IP address specified (-a or positional)"
 
 cleanup() {
-	if [ -n "$DEBUG" ]; then
+	if [ -n "${DEBUG:-}" ]; then
 		ssh -O exit $SSH_OPTS $REMOTE_HOST 2>/dev/null
 	fi
 	printf '\033[0m' 2>/dev/null || true
 }
 
 remote_copy() {
-	if [ -n "$DEBUG" ]; then
+	if [ -n "${DEBUG:-}" ]; then
 		echo -e "\e[38;5;122mscp -O $SSH_OPTS $1 $2\e[0m" >&2
 	fi
 	scp -O $SSH_OPTS "$1" "$2"
 }
 
 remote_run() {
-	if [ -n "$DEBUG" ]; then
+	if [ -n "${DEBUG:-}" ]; then
 		echo -e "\e[38;5;118mssh $SSH_OPTS $1\e[0m" >&2
 	fi
 	ssh $SSH_OPTS $REMOTE_HOST "$1"
@@ -119,7 +130,7 @@ check_and_free_space() {
 	local fw_size_kb remote_avail_kb remote_memavail_kb dir_needed_kb mem_needed_kb
 	fw_size_kb=$(( ($(stat -c%s "$UPLOAD_FW_FILE") + 1023) / 1024 ))
 	# Uploading into tmpfs also needs extra RAM for dropbear/scp buffers and page cache.
-	mem_needed_kb=$(( fw_size_kb + 8192 ))
+	mem_needed_kb=$(( fw_size_kb + 4096 ))
 
 	select_remote_fw_path
 	prepare_upload_memory
@@ -256,7 +267,7 @@ SSH_OPTS="-o ConnectTimeout=30 -o ServerAliveInterval=2 \
 -o ControlPersist=600 -o StrictHostKeyChecking=no \
 -o UserKnownHostsFile=/dev/null"
 
-[ -n "$DEBUG" ] && echo "Initializing SSH connection to $REMOTE_HOST..."
+[ -n "${DEBUG:-}" ] && echo "Initializing SSH connection to $REMOTE_HOST..."
 ssh -fN $SSH_OPTS $REMOTE_HOST >/dev/null 2>/dev/null || \
 	die "Failed to initialize ssh connection"
 echo "SSH connection initialized."
@@ -266,8 +277,30 @@ REMOTE_IMAGE_ID=$(remote_run "grep '^IMAGE_ID=' /etc/os-release | cut -d'=' -f2"
 REMOTE_IMAGE_ID="${REMOTE_IMAGE_ID%-3.10}"
 REMOTE_IMAGE_ID="${REMOTE_IMAGE_ID%-4.4}"
 
-# IMAGE_ID is derived from CAMERA variable which should be set by the Makefile
-LOCAL_IMAGE_ID="${CAMERA:-unknown}"
+# Prefer CAMERA from the Makefile; otherwise derive from the firmware
+# filename (thingino-<camera>.bin) or the companion .md heading so direct
+# script use works.
+LOCAL_IMAGE_ID="${CAMERA:-}"
+if [ -z "$LOCAL_IMAGE_ID" ] || [ "$LOCAL_IMAGE_ID" = "unknown" ]; then
+	fw_base=$(basename "$LOCAL_FW_FILE" .bin)
+	case "$fw_base" in
+		thingino-*)
+			LOCAL_IMAGE_ID="${fw_base#thingino-}"
+			;;
+		*)
+			LOCAL_IMAGE_ID=
+			;;
+	esac
+fi
+if [ -z "$LOCAL_IMAGE_ID" ]; then
+	md_file=$(dirname "$LOCAL_FW_FILE")/$(basename "$LOCAL_FW_FILE" .bin).md
+	# Companion partition dump is often named <camera>.md next to thingino-<camera>.bin
+	[ -f "$md_file" ] || md_file=$(dirname "$LOCAL_FW_FILE")/${REMOTE_IMAGE_ID}.md
+	if [ -f "$md_file" ]; then
+		LOCAL_IMAGE_ID=$(sed -n 's/^#[[:space:]]*//p' "$md_file" | head -n 1 | tr -d '\r')
+	fi
+fi
+[ -n "$LOCAL_IMAGE_ID" ] || LOCAL_IMAGE_ID=unknown
 
 if [ -z "$REMOTE_IMAGE_ID" ]; then
 	die "Failed to read IMAGE_ID from device"
@@ -283,6 +316,9 @@ fi
 
 echo "Firmware compatibility verified."
 
+echo "Current MTD layout on device:"
+remote_run "cat /proc/mtd"
+
 free_overlay_space() {
 	echo "Freeing overlay space on device..."
 	remote_run "rm -rf /overlay/var /overlay/usr 2>/dev/null; mount -o remount / 2>/dev/null; echo done" >/dev/null || \
@@ -290,9 +326,9 @@ free_overlay_space() {
 }
 
 upload_sysupgrade() {
-	remote_copy $LOCAL_SCRIPT $REMOTE_HOST:$REMOTE_SCRIPT || \
+	remote_copy "$LOCAL_SCRIPT" "$REMOTE_HOST:$REMOTE_SCRIPT" || \
 		die "Failed to transfer sysupgrade utility"
-	remote_copy $LOCAL_SCRIPT2 $REMOTE_HOST:/sbin/$(basename $LOCAL_SCRIPT2) || \
+	remote_copy "$LOCAL_SCRIPT2" "$REMOTE_HOST:/sbin/$(basename "$LOCAL_SCRIPT2")" || \
 		die "Failed to transfer sysupgrade-stage2 utility"
 	remote_run "chmod +x $REMOTE_SCRIPT" || \
 		die "Failed to set execute permissions on sysupgrade utility"
@@ -300,7 +336,7 @@ upload_sysupgrade() {
 }
 
 upload_flash_ota() {
-	remote_copy $LOCAL_FLASH_OTA $REMOTE_HOST:/tmp/flash-ota.sh || \
+	remote_copy "$LOCAL_FLASH_OTA" "$REMOTE_HOST:/tmp/flash-ota.sh" || \
 		die "Failed to transfer flash-ota"
 	remote_run "chmod +x /tmp/flash-ota.sh" || \
 		die "Failed to set execute permissions on flash-ota"
@@ -310,7 +346,7 @@ upload_flash_ota() {
 free_overlay_space
 
 if [ "$MODE" = "full" ]; then
-	# Full firmware — use traditional sysupgrade
+	# Full firmware - use traditional sysupgrade
 	echo "Transferring sysupgrade utility to device..."
 	upload_sysupgrade
 
@@ -326,7 +362,7 @@ if [ "$MODE" = "full" ]; then
 	fi
 
 	echo "Transferring firmware file to the device..."
-	remote_copy $UPLOAD_FW_FILE $REMOTE_HOST:$REMOTE_FW_FILE || \
+	remote_copy "$UPLOAD_FW_FILE" "$REMOTE_HOST:$REMOTE_FW_FILE" || \
 		die "The firmware transfer process timed out or failed."
 
 	hash_l=$(sha256sum "$UPLOAD_FW_FILE" | cut -d' ' -f1)
@@ -365,7 +401,7 @@ if [ "$MODE" = "full" ]; then
 	die "Failed to flash firmware"
 fi
 
-# Boot / kernel / rootfs — use minimal flash-ota
+# Boot / kernel / rootfs - use minimal flash-ota
 
 echo "Transferring flash-ota utility to device..."
 upload_flash_ota
@@ -423,7 +459,7 @@ elif [ "$MODE" = "rootfs" ]; then
 fi
 
 # Clean up trimmed files on exit
-trap 'rm -f $TRIMMED_FILES; cleanup' EXIT
+trap 'rm -f ${TRIMMED_FILES:-}; cleanup' EXIT
 
 # Upload partition files
 case "$MODE" in
@@ -450,6 +486,11 @@ esac
 echo "Partition files uploaded."
 
 remote_run "touch /tmp/needs_reboot" || true
+
+if [ "$DO_BACKUP" -eq 1 ] && [ "$MODE" = "rootfs" ]; then
+	echo "Creating config backup on device..."
+	remote_run "cfg-backup write" || echo "Warning: cfg-backup failed (non-fatal)"
+fi
 
 echo "Flashing..."
 remote_run "$FLASH_CMD" || true

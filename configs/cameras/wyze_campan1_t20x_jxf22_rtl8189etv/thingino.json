@@ -8,6 +8,7 @@
       "pin": 48,
       "active_low": true
     },
+    "speaker": 63,
     "usb_en": 47,
     "wlan": 62
   },
@@ -20,7 +21,14 @@
     "invert_x": false,
     "invert_y": false,
     "is_spi": false,
-    "pos_0": "1295,355",
+    "presets": [
+      {
+        "id": 0,
+        "x": 1295,
+        "y": 355,
+        "description": "Home"
+      }
+    ],
     "speed_pan": 900,
     "speed_tilt": 900,
     "steps_pan": 2590,

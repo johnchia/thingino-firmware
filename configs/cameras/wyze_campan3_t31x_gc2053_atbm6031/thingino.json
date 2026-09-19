@@ -3,7 +3,8 @@
     "button_reset": 6,
     "ir850": 60,
     "ircut": "50 49",
-    "mmc_cd": 48
+    "mmc_cd": 48,
+    "speaker": 7
   },
   "motors": {
     "gpio_invert": false,
@@ -14,7 +15,14 @@
     "invert_x": false,
     "invert_y": false,
     "is_spi": false,
-    "pos_0": "1525,775",
+    "presets": [
+      {
+        "id": 0,
+        "x": 1525,
+        "y": 775,
+        "description": "Home"
+      }
+    ],
     "speed_pan": 900,
     "speed_tilt": 900,
     "steps_pan": 3050,

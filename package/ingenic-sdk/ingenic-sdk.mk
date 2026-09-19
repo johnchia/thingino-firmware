@@ -1,7 +1,7 @@
 INGENIC_SDK_SITE_METHOD = git
 INGENIC_SDK_SITE = https://github.com/thingino/ingenic-sdk
 INGENIC_SDK_SITE_BRANCH = main
-INGENIC_SDK_VERSION = 7b4b0f462780464f3de15ac82168df93922f5993
+INGENIC_SDK_VERSION = d30c0af67b224e5ac1fd241968fb09ef0ad75e9f
 
 INGENIC_SDK_LICENSE = GPL-2.0+
 INGENIC_SDK_LICENSE_FILES = LICENSE
@@ -107,22 +107,53 @@ TARGET_MODULES_PATH = $(TARGET_DIR)/usr/lib/modules/$(KERNEL_VERSION)$(call qstr
 # dependency (below) so the tool exists when this runs.
 INGENIC_SDK_JCT = $(HOST_DIR)/bin/jct
 
+# Board wiring is read from the camera's own config file, NOT from
+# $(TARGET_DIR)/etc/thingino.json: thingino-core installs only
+# configs/common.thingino.json to the target and stages the camera json as
+# 90-camera.json, merging the two in a target-finalize hook that runs after
+# every package has installed. With per-package directories a package
+# therefore sees a thingino.json with no gpio section at all. This is also
+# the file the U-Boot device-tree injectors in package/thingino-uboot read,
+# so the kernel and the bootloader cannot end up driving different pins.
+# Like those injectors, it does not see user/ layer overrides.
+INGENIC_SDK_CAMERA_JSON = $(BR2_EXTERNAL_THINGINO_PATH)/$(CAMERA_SUBDIR)/$(CAMERA)/thingino.json
+
+# Physical buttons come from gpio.button_reset and gpio.chime, accepted in
+# the section's usual shapes: a bare pin number, or a {"pin": N, ...} object.
+# The module wants KEYCODE,GPIO,ACTIVE_LOW triples joined by ";" (28 =
+# KEY_ENTER for reset, 2 = KEY_1 for the chime), and appends them to the
+# board's built-in button table.
+#
+# ACTIVE_LOW is fixed at 1 rather than read from the json. These are buttons
+# that pull the pin to ground against a pull-up, which is why
+# inject-uboot-mmc-dt.sh hardcodes GPIO_ACTIVE_LOW for this very same
+# gpio.button_reset; the bare-int short notation would claim active-high and
+# be wrong for every button in the fleet.
+#
+# Reads the camera config for the same reason INSTALL_AUDIO_SUPPORT does -
+# $(TARGET_DIR)/etc/thingino.json holds nothing but common.thingino.json
+# while this package installs, which is why this config had silently never
+# been generated at all.
 define GENERATE_GPIO_USERKEYS_CONFIG
-	if [ "$(BR2_INGENIC_SDK_GPIO_USERKEYS)" = "y" ] && [ -r $(TARGET_DIR)/etc/thingino.json ]; then \
+	if [ "$(BR2_INGENIC_SDK_GPIO_USERKEYS)" = "y" ] && [ -r $(INGENIC_SDK_CAMERA_JSON) ]; then \
 		if [ ! -x $(INGENIC_SDK_JCT) ]; then \
 			echo "ERROR: host jct tool missing: $(INGENIC_SDK_JCT)"; exit 1; \
 		fi; \
 		gpio_userkeys_config=""; \
-		button_reset=$$($(INGENIC_SDK_JCT) $(TARGET_DIR)/etc/thingino.json get gpio.button_reset 2>/dev/null); \
-		if [ -n "$$button_reset" ] && [ "$$button_reset" != "null" ]; then \
-			gpio_userkeys_config="28,$${button_reset},1"; \
-		fi; \
-		button_chime=$$($(INGENIC_SDK_JCT) $(TARGET_DIR)/etc/thingino.json get gpio.chime 2>/dev/null); \
-		if [ -n "$$button_chime" ] && [ "$$button_chime" != "null" ]; then \
-			gpio_userkeys_config="$${gpio_userkeys_config:+$$gpio_userkeys_config;}2,$${button_chime},1"; \
-		fi; \
+		for key_code in button_reset:28 chime:2; do \
+			key=$${key_code%%:*}; \
+			code=$${key_code##*:}; \
+			pin=$$($(INGENIC_SDK_JCT) $(INGENIC_SDK_CAMERA_JSON) get gpio.$$key.pin 2>/dev/null); \
+			if [ -z "$$pin" ]; then \
+				pin=$$($(INGENIC_SDK_JCT) $(INGENIC_SDK_CAMERA_JSON) get gpio.$$key 2>/dev/null); \
+			fi; \
+			case "$$pin" in \
+				"" | *[!0-9]*) continue ;; \
+			esac; \
+			gpio_userkeys_config="$${gpio_userkeys_config:+$$gpio_userkeys_config;}$$code,$$pin,1"; \
+		done; \
 		if [ -n "$$gpio_userkeys_config" ]; then \
-			echo "gpio-userkeys gpio_config=\"$$gpio_userkeys_config\"" > $(TARGET_DIR)/etc/modules.d/gpio-userkeys; \
+			echo "gpio-userkeys gpio_config=\"$$gpio_userkeys_config\"" > $(TARGET_DIR)/etc/modules.d/05-gpio-userkeys; \
 		fi; \
 	fi
 endef
@@ -134,6 +165,18 @@ define INSTALL_SENSOR_BIN
 		if [ -n "$(4)" ] && [ -f "$(4)" ]; then \
 			$(INSTALL) -D -m 0644 $(4) \
 				$(TARGET_DIR)/usr/share/sensor/$(3); \
+		elif [ "$(SOC_FAMILY)" = "t32" ]; then \
+			found=0; \
+			for b in $(@D)/sensor-iq/t32/$(2)-PRJ007-*.bin; do \
+				[ -f "$$b" ] || continue; \
+				$(INSTALL) -D -m 0644 "$$b" \
+					$(TARGET_DIR)/usr/share/sensor/$$(basename "$$b"); \
+				found=1; \
+			done; \
+			if [ $$found -eq 0 ]; then \
+				echo "ERROR: no IQ bin for $(2) in sensor-iq/t32/ (want $(2)-PRJ007-day.bin)"; \
+				exit 1; \
+			fi; \
 		else \
 			iqdir=$(@D)/sensor-iq/$(SOC_FAMILY); \
 			if [ -n "$(SENSOR_ISP_FW)" ] && [ -f $$iqdir/$(SENSOR_ISP_FW)/$(2).bin ]; then \
@@ -157,30 +200,38 @@ define GENERATE_MODULE_LOADER
 	$(INSTALL) -m 0755 -d $(TARGET_DIR)/etc/modules.d
 
 	if [ "$(BR2_THINGINO_AIP)" = "y" ]; then \
-		echo "ingenic-aip" > $(TARGET_DIR)/etc/modules.d/aip; \
+		echo "ingenic-aip" > $(TARGET_DIR)/etc/modules.d/08-aip; \
 	fi
 
 	if [ "$(BR2_THINGINO_VIDEO_OUT)" = "y" ]; then \
-		echo "vde" > $(TARGET_DIR)/etc/modules.d/vde; \
-		echo "fb" > $(TARGET_DIR)/etc/modules.d/fb; \
-		echo "ipu $(IPU_CLK_SRC) $(IPU_CLK)" > $(TARGET_DIR)/etc/modules.d/ipu; \
+		echo "vde" > $(TARGET_DIR)/etc/modules.d/21-vde; \
+		echo "fb" > $(TARGET_DIR)/etc/modules.d/22-fb; \
+		echo "ipu $(IPU_CLK_SRC) $(IPU_CLK)" > $(TARGET_DIR)/etc/modules.d/23-ipu; \
 	fi
 
 	if [ "$(BR2_THINGINO_VDEC)" = "y" ]; then \
-		echo "vdec" > $(TARGET_DIR)/etc/modules.d/vdec; \
+		echo "vdec" > $(TARGET_DIR)/etc/modules.d/24-vdec; \
 	fi
 
 	if [ "$(BR2_THINGINO_HDMI_AUDIO)" = "y" ]; then \
-		echo "hdmi_audio" > $(TARGET_DIR)/etc/modules.d/hdmi_audio; \
+		echo "hdmi_audio" > $(TARGET_DIR)/etc/modules.d/25-hdmi_audio; \
 	fi
 
 	if [ "$(BR2_THINGINO_DEV_CAMERA)" = "y" ] && [ "$(SOC_FAMILY)" != "a1" ]; then \
 		if [ "$(SOC_FAMILY)" = "t23" ]; then \
-			echo tx_isp_$(SOC_FAMILY) $(ISP_CLK_SRC) $(ISP_CLK) $(ISP_CLKA_CLK_SRC) $(ISP_CLKA_CLK) $(ISP_DAY_NIGHT_SWITCH_DROP_FRAME_NUM) $(ISP_CH0_PRE_DEQUEUE_TIME) $(ISP_CH0_PRE_DEQUEUE_INTERRUPT_PROCESS) $(ISP_CH0_PRE_DEQUEUE_VALID_LINES) $(ISP_CH1_DEQUEUE_DELAY_TIME) $(ISP_MIPI_SWITCH_GPIO) $(ISP_DIRECT_MODE) $(ISP_IVDC_MEM_LINE) $(ISP_IVDC_THRESHOLD_LINE) $(ISP_CONFIG_HZ) $(ISP_MEMOPT) $(ISP_PRINT_LEVEL) $(BR2_ISP_PARAMS) > $(TARGET_DIR)/etc/modules.d/20-isp; \
+			if [ "$(BR2_PACKAGE_OPEN_TX_ISP)" = "y" ]; then \
+				echo tx_isp_$(SOC_FAMILY) $(ISP_CLK_SRC) $(ISP_CLK) $(ISP_CLKA_CLK_SRC) $(ISP_CLKA_CLK) $(ISP_DAY_NIGHT_SWITCH_DROP_FRAME_NUM) $(ISP_CH0_PRE_DEQUEUE_TIME) $(ISP_CH0_PRE_DEQUEUE_INTERRUPT_PROCESS) $(ISP_CH0_PRE_DEQUEUE_VALID_LINES) $(ISP_CH1_DEQUEUE_DELAY_TIME) $(ISP_DIRECT_MODE) $(ISP_IVDC_MEM_LINE) $(ISP_IVDC_THRESHOLD_LINE) $(ISP_MEMOPT) $(ISP_PRINT_LEVEL) $(BR2_ISP_PARAMS) > $(TARGET_DIR)/etc/modules.d/20-isp; \
+			else \
+				echo tx_isp_$(SOC_FAMILY) $(ISP_CLK_SRC) $(ISP_CLK) $(ISP_CLKA_CLK_SRC) $(ISP_CLKA_CLK) $(ISP_DAY_NIGHT_SWITCH_DROP_FRAME_NUM) $(ISP_CH0_PRE_DEQUEUE_TIME) $(ISP_CH0_PRE_DEQUEUE_INTERRUPT_PROCESS) $(ISP_CH0_PRE_DEQUEUE_VALID_LINES) $(ISP_CH1_DEQUEUE_DELAY_TIME) $(ISP_MIPI_SWITCH_GPIO) $(ISP_DIRECT_MODE) $(ISP_IVDC_MEM_LINE) $(ISP_IVDC_THRESHOLD_LINE) $(ISP_CONFIG_HZ) $(ISP_MEMOPT) $(ISP_PRINT_LEVEL) $(BR2_ISP_PARAMS) > $(TARGET_DIR)/etc/modules.d/20-isp; \
+			fi; \
 		elif [ "$(SOC_FAMILY)" = "t30" ]; then \
 			echo tx_isp_$(SOC_FAMILY) $(ISP_CLK) $(ISP_PRINT_LEVEL) $(ISP_ISPW) $(ISP_ISPH) $(ISP_ISPTOP) $(ISP_ISPLEFT) $(ISP_ISPCROP) $(ISP_ISPCROPWH) $(ISP_ISPCROPTL) $(ISP_ISPSCALER) $(ISP_ISPSCALERWH) $(ISP_ISP_M1_BUFS) $(ISP_ISP_M2_BUFS) $(BR2_ISP_PARAMS) > $(TARGET_DIR)/etc/modules.d/20-isp; \
+		elif [ "$(SOC_FAMILY)" = "t40" ] && [ "$(BR2_PACKAGE_OPEN_TX_ISP)" = "y" ]; then \
+			echo tx_isp_$(SOC_FAMILY) $(ISP_CLK_SRC) $(ISP_CLK) $(ISP_CH0_PRE_DEQUEUE_TIME) $(ISP_MEMOPT) $(ISP_PRINT_LEVEL) $(BR2_ISP_PARAMS) > $(TARGET_DIR)/etc/modules.d/20-isp; \
 		elif [ "$(SOC_FAMILY)" = "t41" ]; then \
 			echo tx_isp_$(SOC_FAMILY) $(ISP_CLK_SRC) $(ISP_CLK) $(ISP_CLKA_CLK_SRC) $(ISP_CLKA_CLK) $(ISP_CLKS_CLK_SRC) $(ISP_CLKS_CLK) $(ISP_DIRECT_MODE) $(ISP_MEMOPT) $(BR2_ISP_PARAMS) > $(TARGET_DIR)/etc/modules.d/20-isp; \
+		elif [ "$(SOC_FAMILY)" = "t32" ]; then \
+			echo tx_isp_$(SOC_FAMILY) $(ISP_CLK_SRC) $(ISP_CLK) $(ISP_CLKA_CLK_SRC) $(ISP_CLKA_CLK) $(ISP_CLKS_CLK_SRC) $(ISP_CLKS_CLK) $(ISP_CLKV_CLK_SRC) $(ISP_CLKV_CLK) $(ISP_DIRECT_MODE) $(ISP_IVDC_MEM_LINE) $(ISP_MEMOPT) $(ISP_PRINT_LEVEL) $(BR2_ISP_PARAMS) > $(TARGET_DIR)/etc/modules.d/20-isp; \
 		else \
 			echo tx_isp_$(SOC_FAMILY) $(ISP_CLK) $(ISP_DAY_NIGHT_SWITCH_DROP_FRAME_NUM) $(ISP_CH0_PRE_DEQUEUE_TIME) $(ISP_CH0_PRE_DEQUEUE_INTERRUPT_PROCESS) $(ISP_CH0_PRE_DEQUEUE_VALID_LINES) $(ISP_CH1_DEQUEUE_DELAY_TIME) $(ISP_MEMOPT) $(ISP_PRINT_LEVEL) $(BR2_ISP_PARAMS) > $(TARGET_DIR)/etc/modules.d/20-isp; \
 		fi \
@@ -191,20 +242,20 @@ define GENERATE_MODULE_LOADER
 	fi
 
 	if [ "$(BR2_INGENIC_SDK_PWM)" = "y" ]; then \
-		echo "pwm_core tcu_channels=0,1,3" >> $(TARGET_DIR)/etc/modules.d/pwm; \
-		echo "pwm_hal" >> $(TARGET_DIR)/etc/modules.d/pwm; \
+		echo "pwm_core tcu_channels=0,1,3" >> $(TARGET_DIR)/etc/modules.d/15-pwm; \
+		echo "pwm_hal" >> $(TARGET_DIR)/etc/modules.d/15-pwm; \
 	fi
 
 	if [ "$(SOC_FAMILY)" = "t40" ] || [ "$(SOC_FAMILY)" = "t41" ]; then \
-		echo "mpsys-driver" >> $(TARGET_DIR)/etc/modules.d/mpsys; \
+		echo "mpsys-driver" >> $(TARGET_DIR)/etc/modules.d/06-mpsys; \
 	fi
 
 	if [ "$(BR2_THINGINO_NNA)" = "y" ] || [ "$(SOC_FAMILY)" = "t40" ] || [ "$(SOC_FAMILY)" = "t41" ]; then \
-		echo "soc-nna" >> $(TARGET_DIR)/etc/modules.d/nna; \
+		echo "soc-nna" >> $(TARGET_DIR)/etc/modules.d/07-nna; \
 	fi
 
 	if [ "$(BR2_INGENIC_SDK_JZ_AES)" = "y" ]; then \
-		echo "jz-aes" >> $(TARGET_DIR)/etc/modules.d/jz-aes; \
+		echo "jz-aes" >> $(TARGET_DIR)/etc/modules.d/05-jz-aes; \
 	fi
 
 	if [ -n "$(SENSOR_1_MODEL)" ] && [ "$(SENSOR_1_MODEL)" != "none" ]; then \
@@ -220,18 +271,35 @@ define GENERATE_MODULE_LOADER
 	fi
 endef
 
+# The speaker-amp enable line comes from gpio.speaker in the board's
+# thingino.json, in the same short notation as the rest of the gpio section:
+# a bare int is an active-high pin, {"pin": N, "active_low": true} an
+# active-low one. No key means the board has no amp gpio, which the codec
+# module reads as spk_gpio=-1 (it gates every drive on spk_gpio > 0, so the
+# level is moot). The same key is what package/thingino-uboot/
+# inject-uboot-audio-dt.sh puts in the U-Boot device tree as
+# ingenic,spk-gpio.
 define INSTALL_AUDIO_SUPPORT
-	gpio_speaker=$(BR2_THINGINO_AUDIO_GPIO); \
-	if [ -z "$$gpio_speaker" ]; then \
-		spk_gpio=-1; \
-		spk_level=-1; \
-	else \
-		spk_gpio=$$gpio_speaker; \
-		if [ "$(BR2_THINGINO_AUDIO_GPIO_LOW)" = "y" ]; then \
-			spk_level=0; \
-		else \
-			spk_level=1; \
+	spk_gpio=-1; \
+	spk_level=1; \
+	if [ -r $(INGENIC_SDK_CAMERA_JSON) ]; then \
+		if [ ! -x $(INGENIC_SDK_JCT) ]; then \
+			echo "ERROR: host jct tool missing: $(INGENIC_SDK_JCT)"; exit 1; \
 		fi; \
+		spk=$$($(INGENIC_SDK_JCT) $(INGENIC_SDK_CAMERA_JSON) get gpio.speaker.pin 2>/dev/null); \
+		if [ -z "$$spk" ]; then \
+			spk=$$($(INGENIC_SDK_JCT) $(INGENIC_SDK_CAMERA_JSON) get gpio.speaker 2>/dev/null); \
+		fi; \
+		case "$$spk" in \
+			"" | *[!0-9]*) ;; \
+			*) \
+				spk_gpio=$$spk; \
+				spk_al=$$($(INGENIC_SDK_JCT) $(INGENIC_SDK_CAMERA_JSON) get gpio.speaker.active_low 2>/dev/null); \
+				if [ "$$spk_al" = "true" ]; then \
+					spk_level=0; \
+				fi; \
+				;; \
+		esac; \
 	fi; \
 	echo "audio spk_gpio=$$spk_gpio spk_level=$$spk_level $(BR2_THINGINO_AUDIO_PARAMS)" > $(TARGET_DIR)/etc/modules.d/40-audio
 

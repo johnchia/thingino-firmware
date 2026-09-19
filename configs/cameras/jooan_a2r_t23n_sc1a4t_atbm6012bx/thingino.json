@@ -7,6 +7,10 @@
     },
     "ircut": "50 49",
     "mmc_cd": 61,
+    "speaker": {
+      "pin": 63,
+      "active_low": true
+    },
     "white": {
       "active_on_boot": false,
       "pin": 60
@@ -22,7 +26,14 @@
     "invert_x": false,
     "invert_y": false,
     "is_spi": false,
-    "pos_0": "2025,750",
+    "presets": [
+      {
+        "id": 0,
+        "x": 2025,
+        "y": 750,
+        "description": "Home"
+      }
+    ],
     "speed_pan": 450,
     "speed_tilt": 450,
     "steps_pan": 4050,
